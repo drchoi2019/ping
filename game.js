@@ -200,25 +200,23 @@ function hit(shot, t, perfect) {
     segs.push(seg(t0, t0 + .28, spot.c, F, 4), seg(t0 + .28, t0 + .6, F, { x: F.x + (F.x - 200) * .25, y: 108, z: 0 }, 18));
     Snd.sfx('floor', t0 + .28, .4, panOf(F.x));
     M.opP.swing = { t: t0, type: shot.type, side: spot.c.x > 200 ? 1 : 0 };
-    smashHit(t, shot.C, shot.type, false);
-    say(drive ? 'SMASH!' : 'SLICE!', t, 200, 318, true);
+    smashHit(t, shot.C, false);
     Snd.duck(0, Snd.ctx.currentTime + .16, .3);
     later(tb, () => thump(B));
     later(t0, () => { M.opP.stagger = { t: t0, dir: spot.c.x > 200 ? 1 : -1 }; shake(.25); });
     later(t0 + .1, () => point(true, t0 + .1));
   } else oppShot(s0, pickType(st, s0), spot);
-  M.ball = { type: shot.type, t0: t, segs, smash: win };
+  M.ball = { type: shot.type, t0: t, segs };
 }
 function lastShot(shot, t, tb) { // silence after the hit, then everything breaks on the beat
   const tI = tb - t < .34 ? tb + Snd.phraseOf(shot.s1).sd * Math.ceil((.34 - tb + t) / Snd.phraseOf(shot.s1).sd) : tb;
   const dir = M.opP.x < 200 ? -1 : 1, B = { x: 200 - dir * 34, y: 236, z: 0 }, pan = panOf(B.x);
   M.shot = null;
-  smashHit(t, shot.C, shot.type, true);
-  say(shot.type === 'drive' ? 'SMASH!' : 'SLICE!', t, 200, 318, true);
-  M.ball = { type: shot.type, t0: t, smash: true, segs: [seg(t, tI, shot.C, B, 6)] };
+  smashHit(t, shot.C, true);
+  M.ball = { type: shot.type, t0: t, segs: [seg(t, tI, shot.C, B, 6)] };
   Snd.duck(0, tI + 1.3, .02);
-  Snd.sfx('blast', tI, 1.5, pan); Snd.sfx('crack', tI, 1.1, pan); Snd.sfx('table', tI, 1.3, pan); Snd.sfx('smash', tI, 1.1, pan);
-  for (let i = 0; i < 9; i++) Snd.sfx(i % 3 ? 'far' : 'floor', tI + .35 + Math.random() * 1.1, .12 + Math.random() * .2, rnd(-.6, .6)); // falling pieces
+  Snd.sfx('blast', tI, 1.5, pan); Snd.sfx('crack', tI, .7, pan); Snd.sfx('table', tI, 1.3, pan);
+  for (let i = 0; i < 5; i++) Snd.sfx(i % 3 ? 'far' : 'floor', tI + .35 + Math.random() * 1.1, .12 + Math.random() * .2, rnd(-.6, .6)); // falling pieces
   later(tI, () => wreck(tI, B, dir));
   later(tI + .6, () => point(true, tI + .6));
 }
@@ -287,9 +285,9 @@ function finish(won, t) {
 const setBg = c => document.documentElement.style.setProperty('--bg', c);
 function show(name) {
   screen = name;
-  for (const id of ['menu', 'stages', 'help', 'keys', 'custom', 'paused', 'result']) $(id).classList.toggle('hide', id !== name);
+  for (const id of ['menu', 'stages', 'help', 'keys', 'sound', 'custom', 'paused', 'result']) $(id).classList.toggle('hide', id !== name);
   $('pauseBtn').classList.toggle('hide', name !== 'play');
-  $('pad').classList.toggle('hide', ['menu', 'stages', 'help', 'keys', 'custom'].includes(name));
+  $('pad').classList.toggle('hide', ['menu', 'stages', 'help', 'keys', 'sound', 'custom'].includes(name));
 }
 function result(title, html, label, fn) {
   $('rTitle').textContent = title; $('rText').innerHTML = html; $('rMain').textContent = label;
@@ -327,7 +325,7 @@ function pause() {
 async function resume() {
   // the interrupted rally is void: serve it again on the next phrase
   Snd.cancelSfx();
-  M.events = []; M.ball = null; M.shot = null; M.pop = null; M.opP.swing = M.meP.swing = M.opP.fly = M.wreck = null;
+  M.events = []; M.ball = null; M.shot = null; M.pop = null; M.opP.swing = M.meP.swing = M.opP.stagger = M.wreck = null;
   await Snd.resume();
   if (!M) return;
   paused = false;
@@ -366,13 +364,16 @@ addEventListener('keydown', e => {
     if (screen === 'paused') resume(); else back();
   } else if ((e.code === 'Space' || e.code === 'Enter') && !(document.activeElement instanceof HTMLButtonElement)) {
     e.preventDefault();
-    if (screen === 'menu') stages();
-    else if (screen === 'stages') { const i = opened() - 1; start(STAGES[i], i); }
-    else if (screen === 'paused') resume();
-    else if (screen === 'result') onMain();
-    else if (screen === 'help' || screen === 'keys') menu();
+    go();
   }
 });
+function go() { // the main button of the current screen
+  if (screen === 'menu') stages();
+  else if (screen === 'stages') { const i = opened() - 1; start(STAGES[i], i); }
+  else if (screen === 'paused') resume();
+  else if (screen === 'result') onMain();
+  else if (['help', 'keys', 'sound'].includes(screen)) menu();
+}
 // a clicked button must not keep the focus, or Space would press it again
 addEventListener('click', e => { if (e.detail && document.activeElement instanceof HTMLButtonElement) document.activeElement.blur(); });
 document.addEventListener('visibilitychange', () => {
@@ -395,6 +396,7 @@ const keyName = k => {
 };
 function drawKeys() {
   document.querySelectorAll('[data-key]').forEach(b => { b.textContent = waiting === b.dataset.key ? '...' : keyName(b.dataset.key); });
+  document.querySelectorAll('[data-pad]').forEach(b => { b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' '); });
 }
 function setKey(code) {
   if (code !== 'Escape') { // a key that is already taken changes places
@@ -406,7 +408,74 @@ function setKey(code) {
 }
 document.querySelectorAll('[data-set]').forEach(b => { b.onclick = () => { waiting = b.dataset.set; drawKeys(); }; });
 $('keysBtn').onclick = () => { drawKeys(); show('keys'); };
-$('keysReset').onclick = () => { waiting = null; keymap = DEFAULT_KEYS; store.set('keys', keymap); drawKeys(); };
+$('keysReset').onclick = () => { waiting = null; keymap = DEFAULT_KEYS; padmap = DEFAULT_PAD; store.set('keys', keymap); store.set('pad', padmap); drawKeys(); };
+
+// ---------- gamepad ----------
+// Inputs by name: B3 = button 3, A1- = axis 1 towards minus, HU = up on a hat switch. By default the D-pad is backhand
+// and the right-hand buttons are forehand, with drive above cut.
+const DEFAULT_PAD = { q: ['B12', 'A1-', 'HU'], w: ['B3'], a: ['B13', 'A1+', 'HD'], s: ['B0'] };
+let padmap = store.get('pad', DEFAULT_PAD);
+const padHeld = {}, hats = {};
+const padName = n => ({ B12: '↑', B13: '↓', B14: '←', B15: '→', 'A1-': '↑', 'A1+': '↓', 'A0-': '←', 'A0+': '→', HU: '↑', HD: '↓', HL: '←', HR: '→' }[n] || (n[0] === 'B' ? `${+n.slice(1) + 1}` : n));
+function padInputs(pad) {
+  const on = new Set();
+  pad.buttons.forEach((b, i) => { if (b.pressed || b.value > .5) on.add('B' + i); });
+  pad.axes.forEach((v, i) => {
+    const id = pad.index + ':' + i;
+    if (Math.abs(v) > 1.05) hats[id] = true; // a D-pad packed into one axis rests outside -1..1 and counts eight directions
+    if (hats[id]) {
+      if (Math.abs(v) > 1.05) return;
+      const d = Math.round((v + 1) * 3.5);
+      if ([7, 0, 1].includes(d)) on.add('HU');
+      if ([1, 2, 3].includes(d)) on.add('HR');
+      if ([3, 4, 5].includes(d)) on.add('HD');
+      if ([5, 6, 7].includes(d)) on.add('HL');
+    } else if (i < 4 && Math.abs(v) > .5) on.add(`A${i}${v > 0 ? '+' : '-'}`);
+  });
+  return on;
+}
+function setPad(name) {
+  const other = Object.keys(padmap).find(k => k !== waiting && padmap[k].includes(name));
+  padmap = { ...padmap, ...(other ? { [other]: padmap[waiting] } : {}), [waiting]: [name] };
+  store.set('pad', padmap);
+  waiting = null; drawKeys();
+}
+function pollPads() {
+  if (!navigator.getGamepads || document.hidden) return;
+  for (const pad of navigator.getGamepads()) {
+    if (!pad || !pad.connected) continue;
+    const on = padInputs(pad), was = padHeld[pad.index] || on; // whatever is held when the pad appears does not count
+    padHeld[pad.index] = on;
+    for (const name of on) {
+      if (was.has(name)) continue;
+      if (waiting) { setPad(name); break; }
+      const k = Object.keys(padmap).find(k => padmap[k].includes(name)), n = performance.now(), age = n - pad.timestamp;
+      if (screen === 'play' && k) input(k, age > 0 && age < 30 ? pad.timestamp : n);
+      else if (name === 'B9') { if (screen === 'play') pause(); else go(); } // Start or +
+      else if (name === 'B8') back(); // Select or -
+    }
+  }
+}
+setInterval(pollPads, 4); // more often than the screen refreshes, for tighter timing
+
+// ---------- volume ----------
+const volume = store.get('volume', { music: 100, sfx: 100 });
+function setVolume(kind, v) {
+  volume[kind] = v; store.set('volume', volume);
+  Snd.setVolume(kind, v / 100); drawVolume();
+}
+function drawVolume() {
+  for (const k of ['music', 'sfx']) { $(k + 'Vol').value = volume[k]; $(k + 'Num').textContent = volume[k]; }
+}
+for (const k of ['music', 'sfx']) {
+  Snd.setVolume(k, volume[k] / 100);
+  $(k + 'Vol').oninput = e => setVolume(k, +e.target.value);
+}
+$('sfxVol').onchange = () => { Snd.sfx('drive', 0, 1); Snd.sfx('table', Snd.ctx.currentTime + .25, .95); };
+$('soundBtn').onclick = () => { // a song plays while the volumes are being set
+  Snd.init(); Snd.resume(); drawVolume(); show('sound');
+  Snd.startMusic(planOf(STAGES[0]), [[0, 0]]);
+};
 
 // ---------- custom music ----------
 let track = null, previewing = false; // track: { name, id, buffer, gain, bpm, offset, steady }
@@ -483,25 +552,18 @@ const add = (kind, o) => bits.push({ kind, t: M.v, ...o });
 const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
 
 // Every winning shot, at the racket
-function smashHit(t, C, type, last) {
+function smashHit(t, C, last) {
   M.v = t;
   cam.hold = t + (last ? .17 : .075); // hit stop: only the picture freezes, the music keeps time
   shake(last ? .8 : .6); punch(t, last ? .28 : .1, C.x, C.y - C.z);
   cam.flash = last ? .9 : .45;
   if (last) cam.invert = t + .07;
   M.meP.push = t;
-  const y = C.y - C.z, color = type === 'cut' ? BLACK : RED;
-  add('star', { x: C.x, y, r: last ? 62 : 38, life: last ? .3 : .18, color, a: rnd(0, 1) });
+  const y = C.y - C.z;
   add('rays', { x: C.x, y, r0: last ? 60 : 34, r1: last ? 190 : 92, n: last ? 22 : 13, life: last ? .34 : .22, a: rnd(0, 1) });
   if (last) add('speed', { x: C.x, y, life: .3 });
-  for (let i = 0; i < (last ? 16 : 8); i++) spark(C.x, y, last ? 420 : 280, color);
-  Snd.sfx('smash', 0, last ? 1.5 : .8, panOf(C.x));
-  if (last) { Snd.sfx('drive', 0, 1.6, panOf(C.x)); Snd.sfx('table', 0, 1.1, panOf(C.x)); }
+  if (!last) Snd.sfx('smash', 0, .8, panOf(C.x)); // the last shot keeps the plain racket sound
   buzz(last ? 90 : 35);
-}
-function spark(x, y, v, color) {
-  const a = rnd(0, TAU), k = v * rnd(.4, 1);
-  add('spark', { x, y, vx: Math.cos(a) * k, vy: Math.sin(a) * k, life: rnd(.18, .4), color });
 }
 // The bounce of a normal winning shot
 function thump(B) {
@@ -509,15 +571,13 @@ function thump(B) {
   add('ring', { x: B.x, y: B.y, r: 34, life: .28, w: 5 });
   for (let i = 0; i < 6; i++) add('puff', { x: B.x, y: B.y, vx: rnd(-70, 70), vy: rnd(-46, -8), r: rnd(3, 7), life: rnd(.25, .45) });
 }
-// The match-winning shot reaches the table: ball explodes, table cracks, opponent flies
+// The match-winning shot reaches the table: the ball explodes and the table breaks where it landed
 function wreck(t, B, dir) {
   M.v = t; M.ball = null;
-  M.wreck = { t, B, dir, cracks: makeCracks(B) };
+  M.wreck = { t, B, cracks: makeCracks(B) };
   cam.hold = t + .13; cam.slow = t + .95; cam.trauma = 1; cam.flash = 1; cam.invert = t + .05;
   punch(t, .2, B.x, B.y);
-  M.opP.fly = { t, dir };
-  add('star', { x: B.x, y: B.y - 6, r: 96, life: .22, color: RED, a: rnd(0, 1) });
-  add('star', { x: B.x, y: B.y - 6, r: 58, life: .28, color: '#fff', a: rnd(0, 1) });
+  M.opP.stagger = { t, dir };
   add('rays', { x: B.x, y: B.y, r0: 70, r1: 260, n: 26, life: .3, a: rnd(0, 1) });
   add('ring', { x: B.x, y: B.y, r: 170, life: .5, w: 14 });
   add('ring', { x: B.x, y: B.y, r: 100, life: .65, w: 7 });
@@ -525,32 +585,31 @@ function wreck(t, B, dir) {
     const a = rnd(0, TAU), v = rnd(120, 430);
     add('shell', { x: B.x, y: B.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 170, r: rnd(4, 10), a, va: rnd(-14, 14), arc: rnd(.9, 2), life: rnd(1, 1.7) });
   }
-  for (let i = 0; i < 18; i++) add('chip', { x: B.x + rnd(-14, 14), y: B.y, vx: rnd(-260, 260), vy: rnd(-420, -90), r: rnd(3, 9), a: rnd(0, TAU), va: rnd(-16, 16), life: rnd(.9, 1.6) });
-  for (let i = 0; i < 16; i++) add('puff', { x: B.x + rnd(-12, 12), y: B.y + rnd(-8, 8), vx: rnd(-110, 110), vy: rnd(-120, 10), r: rnd(8, 22), life: rnd(.5, 1.1) });
-  for (let i = 0; i < 22; i++) spark(B.x, B.y, 560, i % 3 ? RED : BLACK);
+  for (let i = 0; i < 7; i++) add('chip', { x: B.x + rnd(-14, 14), y: B.y, vx: rnd(-170, 170), vy: rnd(-300, -90), r: rnd(2, 5), a: rnd(0, TAU), va: rnd(-16, 16), life: rnd(.9, 1.6) });
+  for (let i = 0; i < 10; i++) add('puff', { x: B.x + rnd(-12, 12), y: B.y + rnd(-8, 8), vx: rnd(-110, 110), vy: rnd(-120, 10), r: rnd(8, 22), life: rnd(.5, 1.1) });
   buzz([60, 30, 220]);
 }
-function makeCracks(B) { // jagged rays with branches, and a broken web around the hole; drawn clipped to the table
-  const out = [], n = 9, turn = rnd(0, TAU), rays = [];
+function makeCracks(B) { // short jagged rays with a few branches around the hole; drawn clipped to the table
+  const out = [], n = 8, turn = rnd(0, TAU), rays = [];
   const walk = (x, y, a, len, w, from) => {
     const pts = [[x, y]];
     let done = 0;
     while (done < len) {
-      const s = rnd(9, 20), b = a + rnd(-.5, .5);
+      const s = rnd(5, 10), b = a + rnd(-.5, .5);
       x += Math.cos(b) * s; y += Math.sin(b) * s; done += s; pts.push([x, y]);
-      if (w > 1.4 && Math.random() < .33) walk(x, y, a + rnd(.5, 1) * (Math.random() < .5 ? -1 : 1), len * rnd(.15, .4), w * .5, from + done);
+      if (w > 1.2 && Math.random() < .25) walk(x, y, a + rnd(.5, 1) * (Math.random() < .5 ? -1 : 1), len * rnd(.15, .4), w * .5, from + done);
     }
     out.push({ pts, w, from }); return pts;
   };
-  for (let i = 0; i < n; i++) rays.push(walk(B.x, B.y, turn + i / n * TAU + rnd(-.2, .2), i % 3 ? rnd(60, 130) : 260, i % 3 ? 2 : 3, 0));
-  for (const k of [1, 2]) for (let i = 0; i < n; i++) if (Math.random() < .75) {
-    const a = rays[i][k], b = rays[(i + 1) % n][k];
-    if (a && b) out.push({ pts: [a, [(a[0] + b[0]) / 2 + rnd(-3, 3), (a[1] + b[1]) / 2 + rnd(-3, 3)], b], w: 1.3, from: k * 14 });
+  for (let i = 0; i < n; i++) rays.push(walk(B.x, B.y, turn + i / n * TAU + rnd(-.2, .2), rnd(14, 34), 1.7, 0));
+  for (let i = 0; i < n; i++) if (Math.random() < .6) {
+    const a = rays[i][1], b = rays[(i + 1) % n][1];
+    if (a && b) out.push({ pts: [a, b], w: 1.2, from: 8 });
   }
   return out;
 }
 function drawCracks(w) {
-  const grown = Math.max(0, M.v - w.t) * 1500 + 24;
+  const grown = Math.max(0, M.v - w.t) * 420 + 6;
   g.save(); g.beginPath(); g.rect(T.x0, T.y0, T.x1 - T.x0, T.y1 - T.y0); g.clip();
   for (const c of w.cracks) {
     let left = grown - c.from;
@@ -563,7 +622,7 @@ function drawCracks(w) {
     g.stroke();
   }
   g.beginPath(); // the hole
-  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = i % 2 ? 6 : 12; g.lineTo(w.B.x + Math.cos(a) * r, w.B.y + Math.sin(a) * r * .8); }
+  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = i % 2 ? 4 : 8; g.lineTo(w.B.x + Math.cos(a) * r, w.B.y + Math.sin(a) * r * .8); }
   g.closePath(); g.fillStyle = INK; g.fill();
   g.restore();
 }
@@ -586,12 +645,7 @@ function drawFx(dt) { // full-window layer in the same coordinates as the table
   for (const b of bits) {
     const t = Math.max(0, M.v - b.t), u = t / b.life, out = 1 - (1 - u) ** 3;
     fg.save(); fg.globalAlpha = 1; fg.strokeStyle = INK; fg.lineWidth = 2; fg.translate(b.x, b.y);
-    if (b.kind === 'star') {
-      const n = 11, k = (u < .25 ? .7 + u * 1.2 : 1) * (1 - Math.max(0, u - .5) * 2);
-      fg.beginPath();
-      for (let i = 0; i < n * 2; i++) { const a = b.a + i / n / 2 * TAU, q = b.r * k * (i % 2 ? .48 : .8 + .35 * Math.abs(Math.sin(i * 7.3 + b.a * 9))); fg.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
-      fg.closePath(); fg.fillStyle = b.color; fg.fill(); fg.lineWidth = 3; fg.stroke();
-    } else if (b.kind === 'rays' || b.kind === 'speed') {
+    if (b.kind === 'rays' || b.kind === 'speed') {
       const speed = b.kind === 'speed', n = speed ? 46 : b.n;
       fg.fillStyle = INK; fg.globalAlpha = speed ? .8 * (1 - u) : 1;
       for (let i = 0; i < n; i++) {
@@ -602,9 +656,6 @@ function drawFx(dt) { // full-window layer in the same coordinates as the table
       }
     } else if (b.kind === 'ring') {
       fg.lineWidth = b.w * (1 - u) + .5; fg.beginPath(); fg.ellipse(0, 0, b.r * out + 4, (b.r * out + 4) * .6, 0, 0, TAU); fg.stroke();
-    } else if (b.kind === 'spark') {
-      const k = 1 - Math.exp(-6 * t), f = Math.exp(-6 * t); fg.strokeStyle = b.color; fg.lineWidth = 3.2 * (1 - u) + .4;
-      fg.beginPath(); fg.moveTo(b.vx * k / 6, b.vy * k / 6); fg.lineTo(b.vx * (k / 6 + f * .05), b.vy * (k / 6 + f * .05)); fg.stroke();
     } else if (b.kind === 'puff') {
       const k = (1 - Math.exp(-4 * t)) / 4; fg.globalAlpha = 1 - u * u;
       fg.beginPath(); fg.arc(b.vx * k, b.vy * k, b.r * (.5 + .8 * out) * (1 - u * .4), 0, TAU); fg.fillStyle = '#fff'; fg.fill(); fg.lineWidth = 1.6; fg.stroke();
@@ -619,17 +670,11 @@ function drawFx(dt) { // full-window layer in the same coordinates as the table
     fg.restore();
   }
 }
-// The opponent staggers when a winner goes past, and is blown away by the last one
+// The opponent staggers when a winner goes past
 function toss(p, y, draw) {
-  const f = p.fly, w = p.stagger;
-  if (!f && !w) return draw();
-  let x = 0, h = 0, r = 0;
-  if (f) {
-    const u = Math.max(0, M.v - f.t), air = Math.min(1, u / .6);
-    x = f.dir * 66 * air; h = -4 * 58 * air * (1 - air) - 6 * air; r = f.dir * (TAU + Math.PI / 2) * air;
-    if (u > .6) h -= 9 * Math.abs(Math.sin((u - .6) * 14)) * Math.exp(-(u - .6) * 7);
-    h += 44 * air; // ends up lying on the floor
-  } else { const u = Math.max(0, M.v - w.t); r = w.dir * .5 * Math.exp(-3.5 * u) * Math.sin(Math.min(1, u * 8) * Math.PI / 2) ; x = w.dir * 14 * Math.exp(-3 * u); h = -8 * Math.exp(-6 * u); }
+  const w = p.stagger;
+  if (!w) return draw();
+  const u = Math.max(0, M.v - w.t), r = w.dir * .5 * Math.exp(-3.5 * u) * Math.sin(Math.min(1, u * 8) * Math.PI / 2), x = w.dir * 14 * Math.exp(-3 * u), h = -8 * Math.exp(-6 * u);
   g.save(); g.translate(p.x + x, y + h); g.rotate(r); g.translate(-p.x, -y); draw(); g.restore();
 }
 
@@ -729,13 +774,6 @@ function table() {
 function drawBall(ball, t) {
   const p = ballAt(ball, t);
   if (p.done) return;
-  if (ball.smash) { // a heavy tapered streak with an outline
-    for (const [extra, c] of [[4, INK], [0, ball.type === 'cut' ? BLACK : RED]]) for (let i = 11; i >= 1; i--) {
-      const a = ballAt(ball, Math.max(ball.t0, t - i * .011)), b = ballAt(ball, Math.max(ball.t0, t - (i - 1) * .011));
-      line(11 * (1 - i / 12) + extra, c); g.beginPath(); g.moveTo(a.x, a.y - a.z); g.lineTo(b.x, b.y - b.z); g.stroke();
-    }
-    return circle(p.x, p.y - p.z, 6.5, '#fff', 2.4);
-  }
   const r = 3.4 + (p.y - 120) / 300 * 2;
   g.fillStyle = '#00000026'; g.beginPath(); g.ellipse(p.x, p.y + 1, r, r * .45, 0, 0, 7); g.fill();
   if (ball.type === 'drive') { // long solid streak
@@ -790,10 +828,7 @@ function frame() {
   const t = Snd.now();
   while (M && M.events.length && M.events[0].t <= t) M.events.shift().fn();
   const step = Snd.stepAt(t), ph = Snd.phraseOf(Math.max(0, step)), dt = Math.min(.05, Math.max(0, t - M.last));
-  if (ph.song !== M.song) { // song title at the start, and at every change of the endless medley
-    M.song = ph.song; say(ph.song.name, t, 200, 244, true);
-    if (M.st.endless) setBg(STAGES[ph.idx].bg);
-  }
+  if (M.st.endless && ph.idx !== M.song) { M.song = ph.idx; setBg(STAGES[ph.idx].bg); } // the medley changes colour with the song
   M.last = t;
   // visual clock: stops, slows down, then catches up with the music
   if (!M.v) M.v = t;
@@ -812,12 +847,9 @@ function frame() {
   moveCamera(t, dt);
   score(t);
   text(`BPM ${Math.round(ph.bpm)}`, 350, 32, 13);
-  toss(M.opP, OPP_Y, () => person(M.opP, OPP_Y, v, M.opP.fly ? 0 : bob, M.st.endless ? (ph.p >> 1) % 15 : M.st.custom ? M.st.custom.name.length % 15 : M.idx));
-  if (M.wreck) { // the broken table drops onto one side
-    const u = Math.max(0, v - M.wreck.t), k = Math.min(1, u / .22), rock = k + .5 * Math.exp(-u * 6) * Math.sin(u * 30);
-    g.save(); g.translate(200, T.y1 + 26 + 5 * rock); g.rotate(-M.wreck.dir * .055 * rock); g.translate(-200, -T.y1 - 26);
-    table(); drawCracks(M.wreck); g.restore();
-  } else table();
+  toss(M.opP, OPP_Y, () => person(M.opP, OPP_Y, v, bob, M.st.endless ? (ph.p >> 1) % 15 : M.st.custom ? M.st.custom.name.length % 15 : M.idx));
+  table();
+  if (M.wreck) drawCracks(M.wreck);
   person(M.meP, ME_Y - (M.meP.push ? 13 * Math.exp(-Math.max(0, v - M.meP.push) * 7) : 0), v, bob);
   if (hot) { // ring closing in on the contact point, with the key to press
     text(keyName(hot), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);

@@ -11,6 +11,9 @@ for s in 16 32 128 256 512; do
   sips -z $((s*2)) $((s*2)) ../icon.png --out build/PinG.iconset/icon_${s}x${s}@2x.png >/dev/null
 done
 iconutil -c icns build/PinG.iconset -o "$APP/Contents/Resources/PinG.icns"
+VERSION=$(sed -nE "s/.*'(.*)'.*/\1/p" ../version.js)
+# the web files may be ahead of the last version offered to the apps
+sed -i '' -E "s/(\"version\": )\"[^\"]+\"/\1\"$VERSION\"/" "$APP/Contents/Resources/web/version.json"
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,7 +23,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>com.chs.ping</string>
 <key>CFBundleIconFile</key><string>PinG</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>$(sed -nE 's/.*"version": "([^"]+)".*/\1/p' ../version.json)</string>
+<key>CFBundleShortVersionString</key><string>$VERSION</string>
 <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.music-games</string>

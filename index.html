@@ -56,6 +56,9 @@
   .keys b { display: block; font-size: 26px; }
   .keys .r b { color: var(--red); }
   .keys button { background: #fff; padding: 10px 4px; font-size: 15px; }
+  .keys small { display: block; margin-top: 4px; font-size: 12px; opacity: .6; }
+  .vol { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; max-width: 320px; text-align: left; font-size: 18px; }
+  .vol input { grid-column: 1 / 3; width: 100%; accent-color: var(--ink); }
   .touch .desk { display: none; }
   #version { font-size: 12px; opacity: .55; margin-top: 8px; }
   html.inv { filter: invert(1); }
@@ -86,6 +89,7 @@
       <button id="muteBtn" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
       <button id="helpBtn" aria-label="How to play">?</button>
       <button id="keysBtn" class="desk" aria-label="Key settings"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10.2 10h.01M13.9 10h.01M17.5 10h.01M8 14.2h8"/></svg></button>
+      <button id="soundBtn" class="desk" aria-label="Volume settings"><svg viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16"/><path d="M3.5 9h5M9.5 15h5M15.5 8h5" stroke-width="4"/></svg></button>
       <button id="musicBtn" class="desk" aria-label="Custom music"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.2" cy="18" r="2.8"/><circle cx="17.2" cy="16" r="2.8"/></svg></button>
     </div>
     <div><p class="sub">Rhythm Table Tennis</p><h1>PinG</h1></div>
@@ -113,12 +117,19 @@
   </div>
 
   <div id="keys" class="screen veil hide">
-    <h2>KEYS</h2><p>Click a box, then press the new key.</p>
+    <h2>KEYS</h2><p>Click a box, then press a key<br>or a gamepad button.</p>
     <div class="keys">
-      <button class="r" data-set="q"><b data-key="q"></b>Backhand Drive</button><button class="r" data-set="w"><b data-key="w"></b>Forehand Drive</button>
-      <button data-set="a"><b data-key="a"></b>Backhand Cut</button><button data-set="s"><b data-key="s"></b>Forehand Cut</button>
+      <button class="r" data-set="q"><b data-key="q"></b>Backhand Drive<small data-pad="q"></small></button><button class="r" data-set="w"><b data-key="w"></b>Forehand Drive<small data-pad="w"></small></button>
+      <button data-set="a"><b data-key="a"></b>Backhand Cut<small data-pad="a"></small></button><button data-set="s"><b data-key="s"></b>Forehand Cut<small data-pad="s"></small></button>
     </div>
     <div class="row"><button class="wide dark" data-go="menu">DONE</button><button id="keysReset" class="wide">RESET</button></div>
+  </div>
+
+  <div id="sound" class="screen veil hide">
+    <h2>VOLUME</h2>
+    <label class="vol">Music <output id="musicNum"></output><input id="musicVol" type="range" min="0" max="100" step="5"></label>
+    <label class="vol">Sound effects <output id="sfxNum"></output><input id="sfxVol" type="range" min="0" max="100" step="5"></label>
+    <button class="wide dark" data-go="menu">DONE</button>
   </div>
 
   <div id="custom" class="screen veil hide">
@@ -144,10 +155,10 @@
     <div class="row"><button id="rMain" class="wide dark"></button><button class="wide" data-go="menu">MENU</button></div>
   </div>
 </div>
-<script src="version.js?v=202612260102"></script>
-<script src="samples.js?v=202612260102"></script>
-<script src="beat.js?v=202612260102"></script>
-<script src="audio.js?v=202612260102"></script>
-<script src="game.js?v=202612260102"></script>
+<script src="version.js?v=202612260112"></script>
+<script src="samples.js?v=202612260112"></script>
+<script src="beat.js?v=202612260112"></script>
+<script src="audio.js?v=202612260112"></script>
+<script src="game.js?v=202612260112"></script>
 </body>
 </html>

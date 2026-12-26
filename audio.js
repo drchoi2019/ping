@@ -2,6 +2,7 @@
 // Racket and table sounds are recordings (samples.js). Everything else is synthesized, including five songs (bossa nova, waltz, synth-pop, hip-hop, disco).
 const Snd = (() => {
   let ctx = null, sr = 44100, master, musicBus, sfxBus, verb;
+  const vol = { music: 1, sfx: 1 }, out = {}; // out: per kind [dry, reverb send], set by the volume settings
   let bufs = {}, kit = {}, last = {}, muted = false, live = [], music = null, off = null, dry = false;
 
   // ---------- buffer helpers ----------
@@ -225,7 +226,7 @@ const Snd = (() => {
     const s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(), w = ctx.createGain();
     s.buffer = b; s.playbackRate.value = rate; g.gain.value = gain; p.pan.value = pan; w.gain.value = wet;
     if (len) { g.gain.setValueAtTime(gain, t + len); g.gain.setTargetAtTime(0, t + len, .05); }
-    s.connect(g); g.connect(p); p.connect(bus); p.connect(w); w.connect(verb);
+    s.connect(g); g.connect(p); p.connect(bus); p.connect(w); w.connect(out[bus === sfxBus ? 'sfx' : 'music'][1]);
     s.start(t);
     return s;
   }
@@ -393,8 +394,9 @@ const Snd = (() => {
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -5; lim.ratio.value = 12; lim.attack.value = .002; lim.release.value = .1;
     master.connect(lim); lim.connect(ctx.destination);
-    musicBus = ctx.createGain(); musicBus.connect(master);
-    sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
+    for (const k in vol) out[k] = [ctx.createGain(), ctx.createGain()];
+    musicBus = ctx.createGain(); musicBus.connect(out.music[0]);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = 1; sfxBus.connect(out.sfx[0]);
     verb = ctx.createConvolver();
     const ir = ctx.createBuffer(2, Math.floor(sr * .9), sr);
     for (let c = 0; c < 2; c++) {
@@ -403,7 +405,13 @@ const Snd = (() => {
       for (let i = 0; i < d.length; i++) { lp += .35 * ((Math.random() * 2 - 1) - lp); d[i] = lp * Math.exp(-i / (sr * .16)); }
     }
     verb.buffer = ir; verb.connect(master);
+    for (const k in vol) { out[k][0].connect(master); out[k][1].connect(verb); setVolume(k, vol[k]); }
     makeSfx(); makeDrums();
+  }
+
+  function setVolume(kind, v) { // v from 0 to 1; squared, so the slider feels even
+    vol[kind] = v;
+    if (ctx) for (const n of out[kind]) n.gain.value = v * v;
   }
 
   // Clock of what the player hears right now (output latency removed), smoothed between audio blocks.
@@ -414,7 +422,7 @@ const Snd = (() => {
   }
 
   return {
-    init, sfx, duck, cancelSfx, startMusic, stopMusic, stepTime, stepAt, phrase, phraseOf, now, SONGS, COMMON,
+    init, sfx, setVolume, duck, cancelSfx, startMusic, stopMusic, stepTime, stepAt, phrase, phraseOf, now, SONGS, COMMON,
     resume: () => { off = null; return ctx.resume(); },
     suspend: () => ctx.suspend(),
     decode: data => ctx.decodeAudioData(data),

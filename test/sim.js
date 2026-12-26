@@ -20,13 +20,14 @@ const el = id => els[id] || (els[id] = { id, dataset: {}, style: { setProperty()
   addEventListener() {}, appendChild() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 500, height: 640 }), getContext: () => g2d });
 const padEls = ['q', 'w', 'a', 's'].map(k => { const e = el('pad' + k); e.dataset.k = k; return e; });
 const ls = {};
-const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Object, Array, Float32Array, Error, HTMLButtonElement: class {}, HTMLInputElement: class {}, HTMLSelectElement: class {}, innerWidth: 500, innerHeight: 800, navigator: {}, matchMedia: () => ({ matches: false }), performance: { now: () => clock * 1000 },
+let pads = [];
+const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Object, Array, Float32Array, Error, HTMLButtonElement: class {}, HTMLInputElement: class {}, HTMLSelectElement: class {}, innerWidth: 500, innerHeight: 800, navigator: { getGamepads: () => pads }, matchMedia: () => ({ matches: false }), performance: { now: () => clock * 1000 },
   localStorage: { getItem: k => ls[k] ?? null, setItem: (k, v) => ls[k] = v }, addEventListener() {}, requestAnimationFrame: f => raf = f,
   setInterval: f => timers.push(f), clearInterval: i => timers[i - 1] = null, setTimeout: () => {}, devicePixelRatio: 2, AudioContext: AC,
   document: { getElementById: el, querySelectorAll: q => q === '#pad button' ? padEls : [], documentElement: el('root'), createElement: () => el('x' + Math.random()), addEventListener() {} } };
 box.window = box; vm.createContext(box);
 vm.runInContext(fs.readFileSync(dir + '/version.js', 'utf8') + fs.readFileSync(dir + '/samples.js', 'utf8') + fs.readFileSync(dir + '/beat.js', 'utf8') + fs.readFileSync(dir + '/audio.js', 'utf8') + fs.readFileSync(dir + '/game.js', 'utf8') +
-  ';globalThis.T={Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
+  ';globalThis.T={setVolume,volume,pollPads,padInputs,get padmap(){return padmap},Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get cam(){return cam},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
 const T = box.T, fail = [];
 const ok = (c, m) => { if (!c) { fail.push(m); console.log('FAIL', m); } };
 const step = () => { clock += 1 / 60; timers.forEach(f => f && f()); const f = raf; raf = null; f && f(); };
@@ -38,7 +39,7 @@ function run(st, idx, aim, limit) { // aim(shot) -> {key, dt} or null
   while (clock < end) {
     step();
     const M = T.M;
-    if (!M.over && !M.wreck && M.ball && M.ball.type && !M.ball.smash) lag = Math.max(lag, M.last - M.v);
+    if (!M.over && !M.wreck && M.ball && M.ball.type && M.last > T.cam.hold + .3) lag = Math.max(lag, M.last - M.v);
     if (M.shot && M.shot !== last && !M.shot.done) { last = M.shot; const a = aim(last, M); plan = a && { ...a, t: last.t + a.dt }; hits.push(last.s1); lens.push([last.type, last.s1 - last.s0]); minLead = Math.min(minLead, last.t - T.Snd.now()); }
     if (plan && T.Snd.now() >= plan.t - 1 / 120) { const p = plan; plan = null; T.press(p.key, p.t); }
     if (M.over && !M.events.length) break;
@@ -69,7 +70,7 @@ T.STAGES.forEach((st, i) => {
   const r = run(st, i, s => ({ key: right(s), dt: (Math.random() - .5) * .16 }), 600);
   ok(r.over && r.M.me === st.goal && r.M.op === 0, `stage ${i + 1} perfect bot wins (${r.M.me}:${r.M.op})`);
   const nameOf = new Map(Object.entries(T.Snd.bufs).map(([k, v]) => [v, k])), count = n => started.filter(s => nameOf.get(s.b) === n).length;
-  ok(r.M.wreck && count('blast') === 1 && count('smash') === st.goal + 1, `stage ${i + 1} winning shots: smash ${count('smash')}, blast ${count('blast')}`);
+  ok(r.M.wreck && count('blast') === 1 && count('smash') === st.goal - 1, `stage ${i + 1} winning shots: smash ${count('smash')}, blast ${count('blast')}`);
   ok(r.lag < .01, `stage ${i + 1} picture lag ${r.lag}`);
   const late = started.filter(s => s.t < s.at - .004).length;
   const song = T.Snd.SONGS[st.song], grid = r.hits.every(h => { const q = T.Snd.phraseOf(h), at = h - q.s0; return st.mode === 'groove' ? song.groove.includes(at) : st.mode === 'off' ? at % 2 === 1 : st.mode === 'mix' || at % 2 === 0; });
@@ -133,7 +134,21 @@ for (const [idx, bpm, off] of [[0, 117, .31], [2, 128, .12], [3, 92.4, .43], [4,
   ok(c.over && c.M.me > 1 && c.M.op === 0 && T.screen === 'result'  , `custom match ends with the song ${c.M.me}:${c.M.op} ${T.screen}`);
   console.log(`custom match: ${c.M.me}:${c.M.op}, ${(clock - c.from).toFixed(0)}s of 60s`);
   T.wait('q'); T.setKey('KeyS'); ok(T.keyName('q') === 'S' && T.keyName('s') === 'Q', 'keys change places');
-  T.back(); ok(T.screen === 'menu' && !T.back(), 'back');
+  T.setVolume('music', 50); ok(T.volume.music === 50 && JSON.parse(ls['ping.volume']).music === 50 && T.volume.sfx === 100, 'volume saved');
+  const out = started[started.length - 1].bus; ok(out && out.out, 'sounds reach the volume control');
+  // gamepad: buttons, a stick-like D-pad, a hat switch, and a new assignment
+  const pad = (b, a = [0, 0, 0, 0]) => ({ index: 0, connected: true, timestamp: 0, axes: a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: +b.includes(i) })) });
+  const held = p => [...T.padInputs(p)].join();
+  ok(held(pad([12, 3])) === 'B3,B12' && held(pad([], [0, -1, 0, 0])) === 'A1-', 'pad buttons and axes');
+  const hat = v => ({ ...pad([], [0, 0, 0, 0, 0, 0, 0, 0, 0, v]), index: 1 });
+  ok(held(hat(0)) === '' && held(hat(1.29)) === '' && held(hat(-1)) === 'HU' && held(hat(1 / 7)) === 'HD', 'pad hat switch');
+  const stage = run(T.STAGES[4], 4, s => null, 14); const M = T.M; M.over = false;
+  pads = [pad([])]; T.pollPads(); M.meP.swing = null; pads = [pad([3])]; T.pollPads();
+  ok(M.meP.swing && M.meP.swing.type === 'drive' && M.meP.swing.side === 1, 'pad hits forehand drive');
+  M.meP.swing = null; T.pollPads(); ok(!M.meP.swing, 'holding a button hits once');
+  T.wait('q'); pads = [pad([3, 5])]; T.pollPads(); ok(T.padmap.q.join() === 'B5', 'pad button assigned');
+  pads = [];
+  T.back(); if (T.screen !== 'menu') T.back(); ok(T.screen === 'menu' && !T.back(), 'back');
   // pause and resume mid-rally
   T.start(T.STAGES[0], 0); for (let i = 0; i < 400; i++) step();
   T.pause(); ok(T.paused, 'paused'); await T.resume(); ok(!T.paused, 'resumed');
