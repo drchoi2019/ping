@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PinG</title>
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root { --bg: #ffcb3a; --ink: #3a2320; --red: #f0452f; --black: #1d1a1a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { background: var(--bg); color: var(--ink); transition: background .35s; touch-action: none; user-select: none; -webkit-user-select: none;
+    font-family: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif; font-weight: 800; }
+  #app { position: relative; height: 100dvh; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) 12px calc(12px + env(safe-area-inset-bottom)); }
+  #stage { flex: 1; min-height: 0; position: relative; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  button { font: inherit; color: inherit; background: none; border: 2px solid var(--ink); border-radius: 4px; cursor: pointer; padding: 0; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .hide { display: none !important; }
+
+  #pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #pad button { height: clamp(48px, 9.5dvh, 76px); display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 28px; }
+  #pad button.on { transform: translateY(4px); background: #fff; }
+  #pad button.cue { background: #ffffffb0; }
+  #pad i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); background: var(--red); flex: none; }
+  #pad .cut i { background: var(--black); }
+  @media (hover: hover) and (pointer: fine) { html:not(.touch) #pad { display: none; } } /* keyboard and mouse: no touch buttons */
+
+  #pauseBtn { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--black); z-index: 2; }
+  #pauseBtn::before { content: ""; position: absolute; left: 13px; top: 12px; width: 4px; height: 14px; border: solid #fff; border-width: 0 4px; box-sizing: content-box; }
+
+  .screen { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 20px; text-align: center; }
+  .veil { background: color-mix(in srgb, var(--bg) 88%, transparent); }
+  h1 { margin: 0; font-size: 76px; line-height: 1; letter-spacing: -1px; }
+  h2 { margin: 0; font-size: 38px; }
+  p { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 700; }
+  #menu { justify-content: space-between; padding: 9dvh 20px 6dvh; }
+  #menu .sub { font-size: 20px; }
+  .row { display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; }
+  .round { width: 72px; height: 72px; border-radius: 50%; background: #fff; font-size: 36px; display: grid; place-items: center; }
+  .round.big { width: 92px; height: 92px; background: var(--black); }
+  .round.big::before { content: ""; margin-left: 8px; border: solid transparent; border-width: 19px 0 19px 32px; border-left-color: #fff; }
+  .side { position: absolute; left: 12px; top: 12px; background: var(--black); color: #fff; border-radius: 26px; display: flex; flex-direction: column; padding: 6px; gap: 4px; }
+  .side button { border: 0; color: #fff; width: 40px; height: 40px; font-size: 19px; display: grid; place-items: center; }
+  .side svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .wide { padding: 12px 26px; min-width: 132px; font-size: 19px; background: #fff; }
+  .wide.dark { background: var(--black); color: #fff; border-color: var(--black); }
+  #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 400px; }
+  #grid button { aspect-ratio: 1; font-size: 26px; line-height: 1.1; }
+  #grid small { display: block; font-size: 9px; }
+  #grid button:disabled { opacity: .3; cursor: default; }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 360px; }
+  .keys div { border: 2px solid var(--ink); border-radius: 4px; background: #fff; padding: 10px 4px; font-size: 15px; }
+  .keys b { display: block; font-size: 26px; }
+  .keys .r b { color: var(--red); }
+  .keys button { background: #fff; padding: 10px 4px; font-size: 15px; }
+  .touch .desk { display: none; }
+  #version { font-size: 12px; opacity: .55; margin-top: 8px; }
+  #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+  #cEdit { display: grid; grid-template-columns: auto auto; gap: 10px 14px; align-items: center; text-align: left; font-size: 15px; }
+  #cEdit div { display: flex; gap: 6px; align-items: center; }
+  #cEdit button, #cEdit input, #cEdit select { height: 36px; min-width: 40px; padding: 0 10px; background: #fff; }
+  #cEdit input, #cEdit select { font: inherit; color: inherit; border: 2px solid var(--ink); border-radius: 4px; }
+  #cEdit input { width: 96px; text-align: center; user-select: text; -webkit-user-select: text; }
+  #cEdit output { min-width: 84px; text-align: center; }
+</style>
+</head>
+<body>
+<script>if (/Android|iPhone|iPad/.test(navigator.userAgent)) document.documentElement.classList.add('touch');</script>
+<canvas id="fx"></canvas>
+<div id="app">
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="pad">
+    <button data-k="q" aria-label="Backhand drive"><i></i>Q</button>
+    <button data-k="w" aria-label="Forehand drive"><i></i>W</button>
+    <button data-k="a" class="cut" aria-label="Backhand cut"><i></i>A</button>
+    <button data-k="s" class="cut" aria-label="Forehand cut"><i></i>S</button>
+  </div>
+  <button id="pauseBtn" class="hide" aria-label="Pause"></button>
+
+  <div id="menu" class="screen">
+    <div class="side">
+      <button id="muteBtn" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="waves" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
+      <button id="helpBtn" aria-label="How to play">?</button>
+      <button id="keysBtn" class="desk" aria-label="Key settings"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10.2 10h.01M13.9 10h.01M17.5 10h.01M8 14.2h8"/></svg></button>
+      <button id="musicBtn" class="desk" aria-label="Custom music"><svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6.2" cy="18" r="2.8"/><circle cx="17.2" cy="16" r="2.8"/></svg></button>
+    </div>
+    <div><p class="sub">Rhythm Table Tennis</p><h1>PinG</h1></div>
+    <div><div class="row">
+      <button id="endlessBtn" class="round" aria-label="Endless">∞</button>
+      <button id="playBtn" class="round big" aria-label="Play"></button>
+    </div><p id="best" style="margin-top:14px"></p><button id="updateBtn" class="wide dark hide" style="margin-top:10px"></button><p id="version"></p></div>
+  </div>
+
+  <div id="stages" class="screen veil hide">
+    <h2>STAGE</h2><div id="grid"></div><button class="wide" data-go="menu">BACK</button>
+  </div>
+
+  <div id="help" class="screen veil hide">
+    <h2>HOW TO PLAY</h2>
+    <div class="keys">
+      <div class="r"><b data-key="q">Q</b>Backhand Drive</div><div class="r"><b data-key="w">W</b>Forehand Drive</div>
+      <div><b data-key="a">A</b>Backhand Cut</div><div><b data-key="s">S</b>Forehand Cut</div>
+    </div>
+    <p>Ball on the left: backhand.<br>Ball on the right: forehand.</p>
+    <p>Red racket is a drive. Return it with a drive.<br>Black racket is a cut. Return it with a cut.</p>
+    <p>Drive a cut and it hits the net.<br>Cut a drive and it flies off the table.</p>
+    <p>The ball lands on the beat. Hit on the beat.<br>The tempo keeps climbing.</p>
+    <button class="wide" data-go="menu">OK</button>
+  </div>
+
+  <div id="keys" class="screen veil hide">
+    <h2>KEYS</h2><p>Click a box, then press the new key.</p>
+    <div class="keys">
+      <button class="r" data-set="q"><b data-key="q"></b>Backhand Drive</button><button class="r" data-set="w"><b data-key="w"></b>Forehand Drive</button>
+      <button data-set="a"><b data-key="a"></b>Backhand Cut</button><button data-set="s"><b data-key="s"></b>Forehand Cut</button>
+    </div>
+    <div class="row"><button class="wide dark" data-go="menu">DONE</button><button id="keysReset" class="wide">RESET</button></div>
+  </div>
+
+  <div id="custom" class="screen veil hide">
+    <h2>MY MUSIC</h2><p id="cStatus"></p>
+    <button id="cPick" class="wide">CHOOSE SONG</button><input id="cFile" type="file" accept="audio/*" class="hide">
+    <div id="cEdit" class="hide">
+      <span>BPM</span><div><button id="cHalf">÷2</button><input id="cBpm" type="number" step="0.01" min="50" max="220"><button id="cDouble">×2</button></div>
+      <span>First beat</span><div><button id="cEarly">−</button><output id="cOffset"></output><button id="cLate">+</button></div>
+      <span>Clicks off-beat?</span><div><button id="cShift">SHIFT ½ BEAT</button></div>
+      <span>Check the beat</span><div><button id="cPreview">LISTEN</button></div>
+      <span>Rhythm</span><div><select id="cMode"><option value="even">Steady, 2 beats</option><option value="half" selected>Drive 1, cut 2 beats</option><option value="random">Random 1 or 2 beats</option><option value="off">Off-beat</option><option value="mix">Everything</option></select></div>
+    </div>
+    <div class="row"><button id="cStart" class="wide dark hide">START</button><button class="wide" data-go="menu">MENU</button></div>
+  </div>
+
+  <div id="paused" class="screen veil hide">
+    <h2>PAUSED</h2>
+    <div class="row"><button id="resumeBtn" class="wide dark">RESUME</button><button class="wide" data-go="menu">MENU</button></div>
+  </div>
+
+  <div id="result" class="screen veil hide">
+    <h2 id="rTitle"></h2><p id="rText"></p>
+    <div class="row"><button id="rMain" class="wide dark"></button><button class="wide" data-go="menu">MENU</button></div>
+  </div>
+</div>
+<script src="version.js?v=202612260052"></script>
+<script src="samples.js?v=202612260052"></script>
+<script src="beat.js?v=202612260052"></script>
+<script src="audio.js?v=202612260052"></script>
+<script src="game.js?v=202612260052"></script>
+</body>
+</html>
