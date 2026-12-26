@@ -20,7 +20,8 @@
   button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
   .hide { display: none !important; }
 
-  #pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  /* raised above the bottom edge for the thumbs, as far as the table (1.2 times as high as wide) leaves room */
+  #pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: clamp(0px, 100dvh - min(100vw, 520px) * 1.2 - 190px, 10dvh); }
   #pad button { height: clamp(48px, 9.5dvh, 76px); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: clamp(15px, 4.6vw, 20px); white-space: nowrap; }
   #pad button.on { transform: translateY(4px); background: #fff; }
   #pad button.cue { background: #ffffffb0; }
@@ -61,7 +62,6 @@
   .vol input { grid-column: 1 / 3; width: 100%; accent-color: var(--ink); }
   .touch .desk, .touch #help .keys b { display: none; }
   #version { font-size: 12px; opacity: .55; margin-top: 8px; }
-  html.inv { filter: invert(1); }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
   #cEdit { display: grid; grid-template-columns: auto auto; gap: 10px 14px; align-items: center; text-align: left; font-size: 15px; }
   #cEdit div { display: flex; gap: 6px; align-items: center; }
@@ -156,10 +156,10 @@
     <div class="row"><button id="rMain" class="wide dark"></button><button class="wide" data-go="menu">MENU</button></div>
   </div>
 </div>
-<script src="version.js?v=202612260116"></script>
-<script src="samples.js?v=202612260116"></script>
-<script src="beat.js?v=202612260116"></script>
-<script src="audio.js?v=202612260116"></script>
-<script src="game.js?v=202612260116"></script>
+<script src="version.js?v=202612260128"></script>
+<script src="samples.js?v=202612260128"></script>
+<script src="beat.js?v=202612260128"></script>
+<script src="audio.js?v=202612260128"></script>
+<script src="game.js?v=202612260128"></script>
 </body>
 </html>

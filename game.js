@@ -175,18 +175,19 @@ function press(k, t) {
   if (dt < -GOOD) return Snd.sfx('whoosh', 0, .45), miss(shot, 'EARLY!', t);
   if (side !== shot.side) return Snd.sfx('whoosh', 0, .45), miss(shot, 'WRONG SIDE!', t);
   shot.done = true;
-  Snd.sfx(type, 0, type === 'drive' ? 1 : 1.05, panOf(shot.C.x));
-  if (type !== shot.type) return type === 'drive' ? netMiss(shot, t) : overMiss(shot, t);
-  hit(shot, t, Math.abs(dt) <= PERFECT);
+  const right = type === shot.type, perfect = Math.abs(dt) <= PERFECT;
+  const win = right && !M.st.endless && M.energy + (perfect ? 2 : 1) >= M.st.need;
+  Snd.sfx(type, 0, win ? 1.6 : type === 'drive' ? 1 : 1.05, panOf(shot.C.x)); // a winning shot is the same sound, only louder
+  if (!right) return type === 'drive' ? netMiss(shot, t) : overMiss(shot, t);
+  hit(shot, t, perfect, win);
 }
 
-function hit(shot, t, perfect) {
+function hit(shot, t, perfect, win) {
   const TT = Snd.stepTime, st = M.st, drive = shot.type === 'drive';
   M.returns++; M[perfect ? 'perfect' : 'good']++; M.energy += perfect ? 2 : 1;
   say(perfect ? 'PERFECT' : 'GOOD', t);
   const s0 = comeback(shot.s1, shot.type, shot.s1 - shot.s0), sb = bounceStep(shot.s1, s0), tb = Math.max(TT(sb), t + .06), t0 = TT(s0);
-  const win = !st.endless && M.energy >= st.need, spot = newOppSpot();
-  if (win && M.me + 1 >= st.goal) return lastShot(shot, t, tb);
+  const last = win && M.me + 1 >= st.goal, spot = newOppSpot();
   if (win) { // out of the opponent's reach
     const right = M.opP.x < 200;
     spot.c = { x: right ? 330 : 70, y: 150, z: 26 };
@@ -200,27 +201,14 @@ function hit(shot, t, perfect) {
     segs.push(seg(t0, t0 + .28, spot.c, F, 4), seg(t0 + .28, t0 + .6, F, { x: F.x + (F.x - 200) * .25, y: 108, z: 0 }, 18));
     Snd.sfx('floor', t0 + .28, .4, panOf(F.x));
     M.opP.swing = { t: t0, type: shot.type, side: spot.c.x > 200 ? 1 : 0 };
-    smashHit(t, shot.C, false);
+    smashHit(t, shot.C, last);
     Snd.duck(0, Snd.ctx.currentTime + .16, .3);
-    later(tb, () => thump(B));
+    later(tb, () => { thump(B); if (last) M.wreck = { t: tb, B, cracks: makeCracks(B) }; });
     later(t0, () => { M.opP.stagger = { t: t0, dir: spot.c.x > 200 ? 1 : -1 }; shake(.25); });
     later(t0 + .1, () => point(true, t0 + .1));
   } else oppShot(s0, pickType(st, s0), spot);
   M.ball = { type: shot.type, t0: t, segs };
 }
-function lastShot(shot, t, tb) { // silence after the hit, then everything breaks on the beat
-  const tI = tb - t < .34 ? tb + Snd.phraseOf(shot.s1).sd * Math.ceil((.34 - tb + t) / Snd.phraseOf(shot.s1).sd) : tb;
-  const dir = M.opP.x < 200 ? -1 : 1, B = { x: 200 - dir * 34, y: 236, z: 0 }, pan = panOf(B.x);
-  M.shot = null;
-  smashHit(t, shot.C, true);
-  M.ball = { type: shot.type, t0: t, segs: [seg(t, tI, shot.C, B, 6)] };
-  Snd.duck(0, tI + 1.3, .02);
-  Snd.sfx('blast', tI, 1.5, pan); Snd.sfx('crack', tI, .7, pan); Snd.sfx('table', tI, 1.3, pan);
-  for (let i = 0; i < 5; i++) Snd.sfx(i % 3 ? 'far' : 'floor', tI + .35 + Math.random() * 1.1, .12 + Math.random() * .2, rnd(-.6, .6)); // falling pieces
-  later(tI, () => wreck(tI, B, dir));
-  later(tI + .6, () => point(true, tI + .6));
-}
-
 function miss(shot, text, t) {
   shot.done = true;
   say(text, t);
@@ -261,7 +249,7 @@ function finish(won, t) {
   const draw = M.st.custom && M.me === M.op;
   if (M.st.endless ? M.returns > store.get('best', 0) : won) Snd.sfx('cheer', 0, .75);
   else Snd.sfx(draw ? 'clap' : 'boo', 0, draw ? .4 : .7);
-  later(t + (M.wreck ? 2 : 1.4), () => {
+  later(t + 1.4, () => {
     const st = M.st;
     const stats = `Returns ${M.returns}<br>Perfect ${M.perfect} · Good ${M.good}`;
     if (st.endless) {
@@ -556,8 +544,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // no shaki
 const TAU = Math.PI * 2;
 let bits = [], cam = null; // bits: short-lived shapes, timed by the visual clock M.v
 function resetFx() {
-  bits = []; cam = { trauma: 0, zoom: 0, zt: -9, x: 200, y: 240, hold: -9, slow: -9, flash: 0, invert: -9 };
-  document.documentElement.classList.remove('inv');
+  bits = []; cam = { trauma: 0, zoom: 0, zt: -9, x: 200, y: 240, hold: -9, flash: 0 };
   fx.width = 0;
 }
 const shake = a => { cam.trauma = Math.min(1, cam.trauma + a); };
@@ -568,43 +555,22 @@ const buzz = p => { if (navigator.vibrate) navigator.vibrate(p); };
 // Every winning shot, at the racket
 function smashHit(t, C, last) {
   M.v = t;
-  cam.hold = t + (last ? .17 : .075); // hit stop: only the picture freezes, the music keeps time
-  shake(last ? .8 : .6); punch(t, last ? .28 : .1, C.x, C.y - C.z);
-  cam.flash = last ? .9 : .45;
-  if (last) cam.invert = t + .07;
+  cam.hold = t + (last ? .11 : .075); // hit stop: only the picture freezes, the music keeps time
+  shake(last ? .8 : .6); punch(t, last ? .14 : .1, C.x, C.y - C.z);
+  cam.flash = .45;
   M.meP.push = t;
   const y = C.y - C.z;
-  add('rays', { x: C.x, y, r0: last ? 60 : 34, r1: last ? 190 : 92, n: last ? 22 : 13, life: last ? .34 : .22, a: rnd(0, 1) });
-  if (last) add('speed', { x: C.x, y, life: .3 });
-  if (!last) Snd.sfx('smash', 0, .8, panOf(C.x)); // the last shot keeps the plain racket sound
+  add('rays', { x: C.x, y, r0: 34, r1: 92, n: 13, life: .22, a: rnd(0, 1) });
   buzz(last ? 90 : 35);
 }
-// The bounce of a normal winning shot
+// The bounce of a winning shot
 function thump(B) {
   shake(.3);
   add('ring', { x: B.x, y: B.y, r: 34, life: .28, w: 5 });
   for (let i = 0; i < 6; i++) add('puff', { x: B.x, y: B.y, vx: rnd(-70, 70), vy: rnd(-46, -8), r: rnd(3, 7), life: rnd(.25, .45) });
 }
-// The match-winning shot reaches the table: the ball explodes and the table breaks where it landed
-function wreck(t, B, dir) {
-  M.v = t; M.ball = null;
-  M.wreck = { t, B, cracks: makeCracks(B) };
-  cam.hold = t + .13; cam.slow = t + .95; cam.trauma = 1; cam.flash = 1; cam.invert = t + .05;
-  punch(t, .2, B.x, B.y);
-  M.opP.stagger = { t, dir };
-  add('rays', { x: B.x, y: B.y, r0: 70, r1: 260, n: 26, life: .3, a: rnd(0, 1) });
-  add('ring', { x: B.x, y: B.y, r: 170, life: .5, w: 14 });
-  add('ring', { x: B.x, y: B.y, r: 100, life: .65, w: 7 });
-  for (let i = 0; i < 14; i++) { // pieces of the ball's shell
-    const a = rnd(0, TAU), v = rnd(120, 430);
-    add('shell', { x: B.x, y: B.y - 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 170, r: rnd(4, 10), a, va: rnd(-14, 14), arc: rnd(.9, 2), life: rnd(1, 1.7) });
-  }
-  for (let i = 0; i < 7; i++) add('chip', { x: B.x + rnd(-14, 14), y: B.y, vx: rnd(-170, 170), vy: rnd(-300, -90), r: rnd(2, 5), a: rnd(0, TAU), va: rnd(-16, 16), life: rnd(.9, 1.6) });
-  for (let i = 0; i < 10; i++) add('puff', { x: B.x + rnd(-12, 12), y: B.y + rnd(-8, 8), vx: rnd(-110, 110), vy: rnd(-120, 10), r: rnd(8, 22), life: rnd(.5, 1.1) });
-  buzz([60, 30, 220]);
-}
-function makeCracks(B) { // short jagged rays with a few branches around the hole; drawn clipped to the table
-  const out = [], n = 8, turn = rnd(0, TAU), rays = [];
+function makeCracks(B) { // a few short cracks where the match-winning ball touched the table
+  const out = [], n = 5, turn = rnd(0, TAU);
   const walk = (x, y, a, len, w, from) => {
     const pts = [[x, y]];
     let done = 0;
@@ -613,13 +579,9 @@ function makeCracks(B) { // short jagged rays with a few branches around the hol
       x += Math.cos(b) * s; y += Math.sin(b) * s; done += s; pts.push([x, y]);
       if (w > 1.2 && Math.random() < .25) walk(x, y, a + rnd(.5, 1) * (Math.random() < .5 ? -1 : 1), len * rnd(.15, .4), w * .5, from + done);
     }
-    out.push({ pts, w, from }); return pts;
+    out.push({ pts, w, from });
   };
-  for (let i = 0; i < n; i++) rays.push(walk(B.x, B.y, turn + i / n * TAU + rnd(-.2, .2), rnd(14, 34), 1.7, 0));
-  for (let i = 0; i < n; i++) if (Math.random() < .6) {
-    const a = rays[i][1], b = rays[(i + 1) % n][1];
-    if (a && b) out.push({ pts: [a, b], w: 1.2, from: 8 });
-  }
+  for (let i = 0; i < n; i++) walk(B.x, B.y, turn + i / n * TAU + rnd(-.2, .2), rnd(8, 16), 1.5, 0);
   return out;
 }
 function drawCracks(w) {
@@ -635,9 +597,6 @@ function drawCracks(w) {
     }
     g.stroke();
   }
-  g.beginPath(); // the hole
-  for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, r = i % 2 ? 4 : 8; g.lineTo(w.B.x + Math.cos(a) * r, w.B.y + Math.sin(a) * r * .8); }
-  g.closePath(); g.fillStyle = INK; g.fill();
   g.restore();
 }
 function moveCamera(t, dt) { // t is real time, so the shaking goes on while the picture is frozen
@@ -646,7 +605,6 @@ function moveCamera(t, dt) { // t is real time, so the shaking goes on while the
   g.translate(200 + s * 15 * (Math.sin(t * 83) + Math.sin(t * 131 + 1)), 240 + s * 15 * (Math.sin(t * 97 + 2) + Math.sin(t * 149)));
   g.rotate(s * .035 * Math.sin(t * 71 + 3)); g.translate(-200, -240);
   g.translate(cam.x, cam.y); g.scale(z, z); g.translate(-cam.x, -cam.y);
-  document.documentElement.classList.toggle('inv', !calm && t < cam.invert);
 }
 function drawFx(dt) { // full-window layer in the same coordinates as the table
   if (!M || (!bits.length && cam.flash <= 0)) { if (fx.width) fx.width = 0; return; }
@@ -659,27 +617,18 @@ function drawFx(dt) { // full-window layer in the same coordinates as the table
   for (const b of bits) {
     const t = Math.max(0, M.v - b.t), u = t / b.life, out = 1 - (1 - u) ** 3;
     fg.save(); fg.globalAlpha = 1; fg.strokeStyle = INK; fg.lineWidth = 2; fg.translate(b.x, b.y);
-    if (b.kind === 'rays' || b.kind === 'speed') {
-      const speed = b.kind === 'speed', n = speed ? 46 : b.n;
-      fg.fillStyle = INK; fg.globalAlpha = speed ? .8 * (1 - u) : 1;
-      for (let i = 0; i < n; i++) {
-        const a = (b.a || 0) + (i + .4 * Math.sin(i * 12.9)) / n * TAU, j = .5 + .5 * Math.abs(Math.sin(i * 5.7));
-        const p = speed ? 150 + 110 * j : b.r0 + (b.r1 - b.r0) * out * j, q = speed ? 1200 : p + (b.r1 - b.r0) * .5 * j * (1 - u), w = speed ? 5 + 9 * j : 2.6 * (1 - u) + .6;
-        const c = Math.cos(a), s = Math.sin(a), far = speed ? w * 2 : w;
-        fg.beginPath(); fg.moveTo(c * p, s * p); fg.lineTo(c * q - s * far, s * q + c * far); fg.lineTo(c * q + s * far, s * q - c * far); fg.closePath(); fg.fill();
+    if (b.kind === 'rays') {
+      fg.fillStyle = INK;
+      for (let i = 0; i < b.n; i++) {
+        const a = b.a + (i + .4 * Math.sin(i * 12.9)) / b.n * TAU, j = .5 + .5 * Math.abs(Math.sin(i * 5.7));
+        const p = b.r0 + (b.r1 - b.r0) * out * j, q = p + (b.r1 - b.r0) * .5 * j * (1 - u), w = 2.6 * (1 - u) + .6, c = Math.cos(a), s = Math.sin(a);
+        fg.beginPath(); fg.moveTo(c * p, s * p); fg.lineTo(c * q - s * w, s * q + c * w); fg.lineTo(c * q + s * w, s * q - c * w); fg.closePath(); fg.fill();
       }
     } else if (b.kind === 'ring') {
       fg.lineWidth = b.w * (1 - u) + .5; fg.beginPath(); fg.ellipse(0, 0, b.r * out + 4, (b.r * out + 4) * .6, 0, 0, TAU); fg.stroke();
-    } else if (b.kind === 'puff') {
+    } else { // puff
       const k = (1 - Math.exp(-4 * t)) / 4; fg.globalAlpha = 1 - u * u;
       fg.beginPath(); fg.arc(b.vx * k, b.vy * k, b.r * (.5 + .8 * out) * (1 - u * .4), 0, TAU); fg.fillStyle = '#fff'; fg.fill(); fg.lineWidth = 1.6; fg.stroke();
-    } else { // shell and chip: thrown pieces with gravity
-      fg.globalAlpha = Math.min(1, (1 - u) * 4);
-      fg.translate(b.vx * t, b.vy * t + 520 * t * t); fg.rotate(b.a + b.va * t);
-      fg.beginPath();
-      if (b.kind === 'shell') { fg.arc(0, 0, b.r, 0, b.arc); fg.quadraticCurveTo(b.r * .35, b.r * .2, b.r, 0); fg.fillStyle = '#fff'; }
-      else { fg.moveTo(-b.r, 0); fg.lineTo(b.r * .3, -b.r * .45); fg.lineTo(b.r, b.r * .3); fg.fillStyle = '#fff'; }
-      fg.closePath(); fg.fill(); fg.lineWidth = 1.6; fg.stroke();
     }
     fg.restore();
   }
@@ -844,10 +793,10 @@ function frame() {
   const step = Snd.stepAt(t), ph = Snd.phraseOf(Math.max(0, step)), dt = Math.min(.05, Math.max(0, t - M.last));
   if (M.st.endless && ph.idx !== M.song) { M.song = ph.idx; setBg(STAGES[ph.idx].bg); } // the medley changes colour with the song
   M.last = t;
-  // visual clock: stops, slows down, then catches up with the music
+  // visual clock: stops, then catches up with the music
   if (!M.v) M.v = t;
   const v0 = M.v;
-  if (t >= cam.hold) M.v = t < cam.slow ? M.v + dt * .28 : Math.min(t, Math.max(t - 1.2, M.v + dt * 2.4));
+  if (t >= cam.hold) M.v = Math.min(t, Math.max(t - 1.2, M.v + dt * 2.4));
   M.v = Math.min(M.v, t);
   const v = M.v, dv = Math.min(.05, Math.max(0, v - v0)), beat = Snd.stepAt(v) / 2;
   for (const p of [M.meP, M.opP]) p.x += (p.tx - p.x) * (1 - Math.exp(-dv * 13));

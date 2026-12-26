@@ -69,8 +69,7 @@ T.STAGES.forEach((st, i) => {
   if (part && part !== (i < 8 ? 'a' : 'b')) return;
   const r = run(st, i, s => ({ key: right(s), dt: (Math.random() - .5) * .16 }), 600);
   ok(r.over && r.M.me === st.goal && r.M.op === 0, `stage ${i + 1} perfect bot wins (${r.M.me}:${r.M.op})`);
-  const nameOf = new Map(Object.entries(T.Snd.bufs).map(([k, v]) => [v, k])), count = n => started.filter(s => nameOf.get(s.b) === n).length;
-  ok(r.M.wreck && count('blast') === 1 && count('smash') === st.goal - 1, `stage ${i + 1} winning shots: smash ${count('smash')}, blast ${count('blast')}`);
+  ok(r.M.wreck && !T.Snd.bufs.smash && !T.Snd.bufs.blast && !T.Snd.bufs.crack, `stage ${i + 1} last shot marks the table, no extra sounds`);
   ok(r.lag < .01, `stage ${i + 1} picture lag ${r.lag}`);
   const late = started.filter(s => s.t < s.at - .004).length;
   const song = T.Snd.SONGS[st.song], grid = r.hits.every(h => { const q = T.Snd.phraseOf(h), at = h - q.s0; return st.mode === 'groove' ? song.groove.includes(at) : st.mode === 'off' ? at % 2 === 1 : st.mode === 'mix' || at % 2 === 0; });
