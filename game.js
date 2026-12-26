@@ -183,6 +183,26 @@ function press(k, t) {
 }
 
 const SLOW = .95; // seconds of slow motion on the match-winning shot
+// Two-key controls: a key is a side. Pressing it on the beat is a drive, letting go on the beat of a key that was held is a cut.
+let twoKeys = store.get('two', false);
+const held = [null, null]; // per side: { t, used: the press itself was already a shot }
+const ahead = (shot, t) => shot && !shot.done ? t - shot.t : NaN; // NaN: no ball to hit
+function hold(side, t) {
+  const shot = M && M.shot, dt = ahead(shot, t), h = held[side] = { t, used: false };
+  if (!(dt >= (shot && shot.type === 'cut' ? -GOOD : -EARLY) && dt <= GOOD)) return; // getting ready for a cut
+  h.used = true;
+  press(side ? 'w' : 'q', t);
+}
+function letGo(side, t) {
+  const h = held[side], shot = M && M.shot, dt = ahead(shot, t);
+  held[side] = null;
+  if (!h || !(dt >= -EARLY && dt <= GOOD)) return;
+  // letting go of the last drive's key late, or of a key held by mistake before a drive, is no shot
+  if ((h.used || shot.type === 'drive') && dt < -GOOD || h.used && shot.type === 'drive') return;
+  press(side ? 's' : 'a', t);
+}
+const dropKeys = () => { held.fill(null); for (const k in pads) pads[k].classList.remove('on'); };
+
 function hit(shot, t, perfect, win) {
   const TT = Snd.stepTime, st = M.st, drive = shot.type === 'drive';
   M.returns++; M[perfect ? 'perfect' : 'good']++; M.energy += perfect ? 2 : 1;
@@ -290,7 +310,7 @@ function result(title, html, label, fn) {
 }
 function menu() {
   if (Snd.ctx) { Snd.stopMusic(); Snd.resume(); }
-  M = null; paused = false; resetFx(); previewing = false; waiting = null;
+  M = null; paused = false; resetFx(); previewing = false; waiting = null; dropKeys();
   setBg('#ffcb3a');
   const b = store.get('best', 0);
   $('best').textContent = b ? `Endless best ${b}` : '';
@@ -312,7 +332,7 @@ function stages() {
 function pause() {
   if (!M || paused || M.over) return;
   paused = true;
-  resetFx();
+  dropKeys(); resetFx();
   Snd.suspend();
   show('paused');
 }
@@ -341,13 +361,25 @@ document.querySelectorAll('[data-go]').forEach(b => { b.onclick = menu; });
 const pads = {};
 document.querySelectorAll('#pad button').forEach(b => {
   pads[b.dataset.k] = b;
-  b.addEventListener('pointerdown', e => { e.preventDefault(); input(b.dataset.k, e.timeStamp); });
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (e.isTrusted) b.setPointerCapture(e.pointerId); input(b.dataset.k, e.timeStamp); });
+  b.addEventListener('pointerup', e => release(b.dataset.k, e.timeStamp));
+  b.addEventListener('pointercancel', dropKeys);
 });
 function input(k, stamp) {
   pads[k].classList.add('on');
-  setTimeout(() => pads[k].classList.remove('on'), 110);
-  if (M && !paused) press(k, Snd.now(stamp));
+  if (!twoKeys) setTimeout(() => pads[k].classList.remove('on'), 110);
+  if (M && !paused) twoKeys ? hold(KEYS[k][1], Snd.now(stamp)) : press(k, Snd.now(stamp));
 }
+function release(k, stamp) {
+  if (!twoKeys) return;
+  pads[k].classList.remove('on');
+  if (M && !paused) letGo(KEYS[k][1], Snd.now(stamp));
+}
+addEventListener('keyup', e => {
+  const k = Object.keys(keymap).find(k => keymap[k].includes(e.code));
+  if (k && screen === 'play') release(k, e.timeStamp);
+});
+addEventListener('blur', () => dropKeys());
 addEventListener('keydown', e => {
   if (waiting) { e.preventDefault(); return setKey(e.code); }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
@@ -383,9 +415,18 @@ function back() {
 
 // ---------- key settings ----------
 const touch = document.documentElement.classList.contains('touch');
-const DEFAULT_KEYS = { q: ['KeyQ'], w: ['KeyW'], a: ['KeyA'], s: ['KeyS'] };
-let keymap = store.get('keys', DEFAULT_KEYS), waiting = null;
-for (const k in keymap) keymap[k] = [].concat(keymap[k]); // up to version 1.7 there was one key per shot
+// Each control mode has its own keys. With two keys, q stands for backhand and w for forehand.
+const DEFAULT_KEYS = { q: ['KeyQ'], w: ['KeyW'], a: ['KeyA'], s: ['KeyS'] }, DEFAULT_KEYS2 = { q: ['KeyF', 'ArrowLeft'], w: ['KeyJ', 'ArrowRight'] };
+let keymap, padmap, waiting = null;
+function loadKeys() {
+  keymap = twoKeys ? store.get('keys2', DEFAULT_KEYS2) : store.get('keys', DEFAULT_KEYS);
+  for (const k in keymap) keymap[k] = [].concat(keymap[k]); // up to version 1.7 there was one key per shot
+  padmap = twoKeys ? store.get('pad2', DEFAULT_PAD2) : store.get('pad', DEFAULT_PAD);
+  document.documentElement.classList.toggle('two', twoKeys);
+}
+const saveKeys = () => { store.set(twoKeys ? 'keys2' : 'keys', keymap); store.set(twoKeys ? 'pad2' : 'pad', padmap); };
+function setTwoKeys(on) { twoKeys = on; store.set('two', on); waiting = null; loadKeys(); drawKeys(); }
+document.querySelectorAll('[data-mode]').forEach(b => { b.onclick = () => setTwoKeys(!twoKeys); });
 const codeName = c => {
   const names = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
   return names[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'NUM ').toUpperCase();
@@ -402,17 +443,18 @@ function assign(map, to, input, name) {
   return { ...map, ...(other ? { [other]: rest.length ? rest : freed } : {}), [to]: mine }; // no shot is left without a key
 }
 function drawKeys() {
-  document.querySelectorAll('[data-key]').forEach(b => { b.textContent = keyName(b.dataset.key) + (waiting === b.dataset.key ? ' ...' : ''); b.style.fontSize = b.textContent.length > 7 ? '16px' : ''; });
-  document.querySelectorAll('[data-pad]').forEach(b => { b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' / '); });
+  document.querySelectorAll('[data-mode]').forEach(b => { b.textContent = `MODE: ${twoKeys ? 2 : 4} ${touch ? 'BUTTONS' : 'KEYS'}`; });
+  document.querySelectorAll('[data-key]').forEach(b => { if (!keymap[b.dataset.key]) return; b.textContent = keyName(b.dataset.key) + (waiting === b.dataset.key ? ' ...' : ''); b.style.fontSize = b.textContent.length > 7 ? '16px' : ''; });
+  document.querySelectorAll('[data-pad]').forEach(b => { if (!padmap[b.dataset.pad]) return; b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' / '); });
   $('padInfo').textContent = padNames.length ? `Connected: ${padNames.join(', ').slice(0, 60)}` : 'No gamepad found yet. Press a button on it.';
 }
 function setKey(code) {
-  if (code !== 'Escape') { keymap = assign(keymap, waiting, code, codeName); store.set('keys', keymap); }
+  if (code !== 'Escape') { keymap = assign(keymap, waiting, code, codeName); saveKeys(); }
   waiting = null; drawKeys();
 }
 document.querySelectorAll('[data-set]').forEach(b => { b.onclick = () => { waiting = b.dataset.set; drawKeys(); }; });
 $('keysBtn').onclick = () => { drawKeys(); show('keys'); };
-$('keysReset').onclick = () => { waiting = null; keymap = DEFAULT_KEYS; padmap = DEFAULT_PAD; store.set('keys', keymap); store.set('pad', padmap); drawKeys(); };
+$('keysReset').onclick = () => { waiting = null; keymap = twoKeys ? DEFAULT_KEYS2 : DEFAULT_KEYS; padmap = twoKeys ? DEFAULT_PAD2 : DEFAULT_PAD; saveKeys(); drawKeys(); };
 
 // ---------- gamepad ----------
 // Inputs by name: B3 = button 3, A1- = axis 1 towards minus, HU = up on a hat switch. By default the D-pad is backhand
@@ -420,7 +462,8 @@ $('keysReset').onclick = () => { waiting = null; keymap = DEFAULT_KEYS; padmap =
 const DEFAULT_PAD = { q: ['B12', 'A1-', 'HU'], w: ['B3'], a: ['B13', 'A1+', 'HD'], s: [window.nativePad ? 'B1' : 'B0'] };
 if (window.nativePad) { DEFAULT_PAD.q.shift(); DEFAULT_PAD.a.shift(); } // the Mac app names buttons in the pad's own order, where the D-pad is no button
 let padNames = []; // pads reported by the Mac app
-let padmap = store.get('pad', DEFAULT_PAD);
+const DEFAULT_PAD2 = window.nativePad ? { q: ['HL', 'A0-', 'B6'], w: ['B0', 'B7'] } : { q: ['B14', 'A0-', 'HL', 'B4'], w: ['B1', 'B5'] }; // left and A, or the shoulder buttons
+loadKeys();
 const padHeld = {}, hats = {};
 const MICRO = { B0: 'A', B1: 'B', B3: 'X', B4: 'Y', B6: 'L', B7: 'R', B8: 'L2', B9: 'R2', B10: '−', B11: '+' };
 const padName = n => window.nativePad && padNames.some(p => p.includes('8BitDo')) && MICRO[n] || ({ B12: '↑', B13: '↓', B14: '←', B15: '→', 'A1-': '↑', 'A1+': '↓', 'A0-': '←', 'A0+': '→', HU: '↑', HD: '↓', HL: '←', HR: '→' }[n] || (n[0] === 'B' ? `${+n.slice(1) + 1}` : n));
@@ -443,7 +486,7 @@ function padInputs(pad) {
 }
 function setPad(name) {
   padmap = assign(padmap, waiting, name, padName);
-  store.set('pad', padmap);
+  saveKeys();
   waiting = null; drawKeys();
 }
 function padDown(name, stamp) {
@@ -453,6 +496,10 @@ function padDown(name, stamp) {
   else if (name === start) { if (screen === 'play') pause(); else go(); }
   else if (name === select) back();
 }
+function padUp(name, stamp) {
+  const k = Object.keys(padmap).find(k => padmap[k].includes(name));
+  if (screen === 'play' && k) release(k, stamp);
+}
 function padsConnected(names) { padNames = names; drawKeys(); }
 function pollPads() {
   if (window.nativePad || !navigator.getGamepads || document.hidden) return;
@@ -461,11 +508,9 @@ function pollPads() {
     const on = padInputs(pad), was = padHeld[pad.index] || on; // whatever is held when the pad appears does not count
     padHeld[pad.index] = on;
     if (!padNames.includes(pad.id)) padsConnected([pad.id]);
-    for (const name of on) {
-      if (was.has(name)) continue;
-      const n = performance.now(), age = n - pad.timestamp;
-      padDown(name, age > 0 && age < 30 ? pad.timestamp : n);
-    }
+    const n = performance.now(), age = n - pad.timestamp, stamp = age > 0 && age < 30 ? pad.timestamp : n;
+    for (const name of was) if (!on.has(name)) padUp(name, stamp);
+    for (const name of on) if (!was.has(name)) padDown(name, stamp);
   }
 }
 setInterval(pollPads, 4); // more often than the screen refreshes, for tighter timing
@@ -666,7 +711,9 @@ function handAt(type, side, u) {
 }
 const mix = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
 const IDLE = [25, 6];
-function pose(sw, t) { // hand position, racket face and swing trail
+function pose(sw, t, side) { // hand position, racket face and swing trail
+  const h = side === undefined ? null : held[side], since = h ? t - h.t - .12 : 0;
+  if (since > 0 && !(sw && t - sw.t < .24)) return { h: mix(IDLE, handAt('cut', side, 0), ease(since / .15)), face: 'cut', side }; // a held key shows the black side
   if (!sw) return { h: IDLE };
   const d = t - sw.t, face = sw.type;
   if (d < -.42 || d > .5) return { h: IDLE };
@@ -678,7 +725,7 @@ function pose(sw, t) { // hand position, racket face and swing trail
 
 function person(p, y, t, bob, hat) {
   if (p.swing) bob *= .2 + .8 * Math.min(1, Math.abs(t - p.swing.t) / .3); // steady at contact, so the racket meets the ball
-  const q = pose(p.swing, t), [hx, hy] = q.h, lean = Math.max(-1, Math.min(1, (p.tx - p.x) / 40)) + hx / 90;
+  const q = pose(p.swing, t, p === M.meP && twoKeys ? held[0] ? 0 : 1 : undefined), [hx, hy] = q.h, lean = Math.max(-1, Math.min(1, (p.tx - p.x) / 40)) + hx / 90;
   const low = bob / 4, knee = low * 5; // low: 1 = crouched on the beat
   const x = p.x, foot = y + 64, ty = y + bob, bx = x + lean * 3;
   line();
@@ -814,7 +861,8 @@ function frame() {
   const nth = Math.floor((step - ph.s0) / 2), amp = ph.song.bar === 6 ? (nth % 3 ? .6 : 1.2) : 1;
   const bob = amp * (4 - 11 * Math.abs(Math.sin(Math.PI * beat)));
   const hot = M.st.hint && M.shot && !M.shot.done ? Object.keys(KEYS).find(k => KEYS[k][0] === M.shot.type && KEYS[k][1] === M.shot.side) : null;
-  for (const k in pads) pads[k].classList.toggle('cue', k === hot);
+  const key = hot && twoKeys ? 'qw'[KEYS[hot][1]] : hot; // the key or button to use for it
+  for (const k in pads) pads[k].classList.toggle('cue', k === key);
 
   g.save();
   moveCamera(t, dt);
@@ -825,7 +873,9 @@ function frame() {
   if (M.wreck) drawCracks(M.wreck);
   person(M.meP, ME_Y - (M.meP.push ? 13 * Math.exp(-Math.max(0, v - M.meP.push) * 7) : 0), v, bob);
   if (hot) { // ring closing in on the contact point, with the key to press
-    if (!touch) text(codeName(keymap[hot][0]), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
+    const name = touch ? '' : codeName(keymap[key][0]);
+    if (twoKeys && M.shot.type === 'cut') text(held[M.shot.side] ? 'LET GO ON THE BEAT' : `HOLD ${name}`, 200, 350, 18);
+    else if (name) text(name, M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
     const left = M.shot.t - t;
     if (left > 0 && left < .6) { line(2); g.globalAlpha = .6; g.beginPath(); g.arc(M.shot.C.x, M.shot.C.y - M.shot.C.z, 8 + left * 55, 0, 7); g.stroke(); g.globalAlpha = 1; }
   }

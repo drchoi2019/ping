@@ -18,7 +18,7 @@
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   button { font: inherit; color: inherit; background: none; border: 2px solid var(--ink); border-radius: 4px; cursor: pointer; padding: 0; }
   button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-  .hide { display: none !important; }
+  .hide, html:not(.two) .m2, .two .m4 { display: none !important; }
 
   /* raised above the bottom edge for the thumbs, as far as the table (1.2 times as high as wide) leaves room */
   #pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: clamp(0px, 100dvh - min(100vw, 520px) * 1.2 - 190px, 10dvh); }
@@ -27,6 +27,7 @@
   #pad button.cue { background: #ffffffb0; }
   #pad i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); background: var(--red); flex: none; }
   #pad .cut i { background: var(--black); }
+  .two #pad button { height: calc(2 * clamp(48px, 9.5dvh, 76px) + 8px); }
   @media (hover: hover) and (pointer: fine) { html:not(.touch) #pad { display: none; } } /* keyboard and mouse: no touch buttons */
 
   #pauseBtn { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--black); z-index: 2; }
@@ -46,6 +47,7 @@
   .side { position: absolute; left: 12px; top: 12px; background: var(--black); color: #fff; border-radius: 26px; display: flex; flex-direction: column; padding: 6px; gap: 4px; }
   .side button { border: 0; color: #fff; width: 40px; height: 40px; font-size: 19px; display: grid; place-items: center; }
   .side svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-height: 700px) { #help { gap: 9px; } }
   .wide { padding: 12px 26px; min-width: 132px; font-size: 19px; background: #fff; }
   .wide.dark { background: var(--black); color: #fff; border-color: var(--black); }
   #grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; width: 100%; max-width: 400px; }
@@ -55,7 +57,7 @@
   .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 360px; }
   .keys div { border: 2px solid var(--ink); border-radius: 4px; background: #fff; padding: 10px 4px; font-size: 15px; }
   .keys b { display: block; font-size: 26px; }
-  .keys .r b { color: var(--red); }
+  html:not(.two) .keys .r b { color: var(--red); }
   .keys button { background: #fff; padding: 10px 4px; font-size: 15px; }
   .keys small { display: block; margin-top: 4px; font-size: 12px; opacity: .6; }
   .vol { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; max-width: 320px; text-align: left; font-size: 18px; }
@@ -77,10 +79,10 @@
 <div id="app">
   <div id="stage"><canvas id="cv"></canvas></div>
   <div id="pad">
-    <button data-k="q" aria-label="Backhand drive"><i></i>BACK DRIVE</button>
-    <button data-k="w" aria-label="Forehand drive"><i></i>FORE DRIVE</button>
-    <button data-k="a" class="cut" aria-label="Backhand cut"><i></i>BACK CUT</button>
-    <button data-k="s" class="cut" aria-label="Forehand cut"><i></i>FORE CUT</button>
+    <button data-k="q" aria-label="Backhand drive"><i class="m4"></i><span class="m4">BACK DRIVE</span><span class="m2">BACKHAND</span></button>
+    <button data-k="w" aria-label="Forehand drive"><i class="m4"></i><span class="m4">FORE DRIVE</span><span class="m2">FOREHAND</span></button>
+    <button data-k="a" class="cut m4" aria-label="Backhand cut"><i></i>BACK CUT</button>
+    <button data-k="s" class="cut m4" aria-label="Forehand cut"><i></i>FORE CUT</button>
   </div>
   <button id="pauseBtn" class="hide" aria-label="Pause"></button>
 
@@ -106,21 +108,22 @@
   <div id="help" class="screen veil hide">
     <h2>HOW TO PLAY</h2>
     <div class="keys">
-      <div class="r"><b data-key="q">Q</b>Backhand Drive</div><div class="r"><b data-key="w">W</b>Forehand Drive</div>
-      <div><b data-key="a">A</b>Backhand Cut</div><div><b data-key="s">S</b>Forehand Cut</div>
+      <div class="r"><b data-key="q">Q</b>Backhand<span class="m4"> Drive</span></div><div class="r"><b data-key="w">W</b>Forehand<span class="m4"> Drive</span></div>
+      <div class="m4"><b data-key="a">A</b>Backhand Cut</div><div class="m4"><b data-key="s">S</b>Forehand Cut</div>
     </div>
+    <p class="m2">Drive: press on the beat.<br>Cut: hold early, let go on the beat.</p>
     <p>Ball on the left: backhand.<br>Ball on the right: forehand.</p>
     <p>Red racket is a drive. Return it with a drive.<br>Black racket is a cut. Return it with a cut.</p>
     <p>Drive a cut and it hits the net.<br>Cut a drive and it flies off the table.</p>
     <p>The ball lands on the beat. Hit on the beat.<br>The tempo keeps climbing.</p>
-    <button class="wide" data-go="menu">OK</button>
+    <div class="row"><button class="wide" data-mode></button><button class="wide dark" data-go="menu">OK</button></div>
   </div>
 
   <div id="keys" class="screen veil hide">
-    <h2>KEYS</h2><p>Click a box, then press a key or a gamepad button.<br>Up to 2 for each shot. Press one again to remove it.</p>
+    <h2>KEYS</h2><button class="wide" data-mode></button><p class="m2">Drive: press on the beat.<br>Cut: hold early, let go on the beat.</p><p>Click a box, then press a key or a gamepad button.<br>Up to 2 for each shot. Press one again to remove it.</p>
     <div class="keys">
-      <button class="r" data-set="q"><b data-key="q"></b>Backhand Drive<small data-pad="q"></small></button><button class="r" data-set="w"><b data-key="w"></b>Forehand Drive<small data-pad="w"></small></button>
-      <button data-set="a"><b data-key="a"></b>Backhand Cut<small data-pad="a"></small></button><button data-set="s"><b data-key="s"></b>Forehand Cut<small data-pad="s"></small></button>
+      <button class="r" data-set="q"><b data-key="q"></b>Backhand<span class="m4"> Drive</span><small data-pad="q"></small></button><button class="r" data-set="w"><b data-key="w"></b>Forehand<span class="m4"> Drive</span><small data-pad="w"></small></button>
+      <button class="m4" data-set="a"><b data-key="a"></b>Backhand Cut<small data-pad="a"></small></button><button class="m4" data-set="s"><b data-key="s"></b>Forehand Cut<small data-pad="s"></small></button>
     </div>
     <p id="padInfo" style="font-size:13px"></p>
     <div class="row"><button class="wide dark" data-go="menu">DONE</button><button id="keysReset" class="wide">RESET</button></div>
@@ -156,10 +159,10 @@
     <div class="row"><button id="rMain" class="wide dark"></button><button class="wide" data-go="menu">MENU</button></div>
   </div>
 </div>
-<script src="version.js?v=202612260752"></script>
-<script src="samples.js?v=202612260752"></script>
-<script src="beat.js?v=202612260752"></script>
-<script src="audio.js?v=202612260752"></script>
-<script src="game.js?v=202612260752"></script>
+<script src="version.js?v=202612260757"></script>
+<script src="samples.js?v=202612260757"></script>
+<script src="beat.js?v=202612260757"></script>
+<script src="audio.js?v=202612260757"></script>
+<script src="game.js?v=202612260757"></script>
 </body>
 </html>

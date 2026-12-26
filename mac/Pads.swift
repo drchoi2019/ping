@@ -10,6 +10,7 @@ final class Pads {
     private var names: [IOHIDDevice: String] = [:]
     /// A newly pressed input, and how many milliseconds ago it was pressed.
     var onPress: (String, Double) -> Void = { _, _ in }
+    var onRelease: (String, Double) -> Void = { _, _ in }
     var onChange: ([String]) -> Void = { _ in }
     var connected: [String] { names.values.sorted() }
 
@@ -45,13 +46,14 @@ final class Pads {
         let element = IOHIDValueGetElement(value)
         guard let now = Self.inputs(page: Int(IOHIDElementGetUsagePage(element)), usage: Int(IOHIDElementGetUsage(element)),
                                     value: IOHIDValueGetIntegerValue(value), min: IOHIDElementGetLogicalMin(element), max: IOHIDElementGetLogicalMax(element)) else { return }
-        let new = now.subtracting(held[element] ?? [])
+        let before = held[element] ?? []
         held[element] = now
         var base = mach_timebase_info_data_t()
         mach_timebase_info(&base)
         let ticks = mach_absolute_time(), then = IOHIDValueGetTimeStamp(value)
         let age = ticks > then ? Double(ticks - then) * Double(base.numer) / Double(base.denom) / 1e6 : 0
-        for name in new.sorted() { onPress(name, age) }
+        for name in before.subtracting(now).sorted() { onRelease(name, age) }
+        for name in now.subtracting(before).sorted() { onPress(name, age) }
     }
 
     /// The names that are active for one element's value, or nil if the element is not used.

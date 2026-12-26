@@ -105,6 +105,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             guard NSApp.isActive else { return }
             self?.web.evaluateJavaScript("padDown('\(name)', performance.now() - \(age))")
         }
+        pads.onRelease = { [weak self] name, age in
+            self?.web.evaluateJavaScript("padUp('\(name)', performance.now() - \(age))")
+        }
         pads.onChange = { [weak self] _ in self?.showPads() }
         pads.start()
         Task { ready = try? await Updater.fetch(); offer() }

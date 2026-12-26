@@ -27,7 +27,7 @@ const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Obje
   document: { getElementById: el, querySelectorAll: q => q === '#pad button' ? padEls : [], documentElement: el('root'), createElement: () => el('x' + Math.random()), addEventListener() {} } };
 box.window = box; vm.createContext(box);
 vm.runInContext(fs.readFileSync(dir + '/version.js', 'utf8') + fs.readFileSync(dir + '/samples.js', 'utf8') + fs.readFileSync(dir + '/beat.js', 'utf8') + fs.readFileSync(dir + '/audio.js', 'utf8') + fs.readFileSync(dir + '/game.js', 'utf8') +
-  ';globalThis.T={padDown,padsConnected,padName,setVolume,volume,pollPads,padInputs,get padmap(){return padmap},Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get cam(){return cam},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
+  ';globalThis.T={hold,letGo,held,setTwoKeys,release,padUp,padDown,padsConnected,padName,setVolume,volume,pollPads,padInputs,get padmap(){return padmap},Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get cam(){return cam},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
 const T = box.T, fail = [];
 const ok = (c, m) => { if (!c) { fail.push(m); console.log('FAIL', m); } };
 const step = () => { clock += 1 / 60; timers.forEach(f => f && f()); const f = raf; raf = null; f && f(); };
@@ -121,6 +121,26 @@ for (const [idx, bpm, off] of [[0, 117, .31], [2, 128, .12], [3, 92.4, .43], [4,
   const r = T.Beat.find(songOf(idx, bpm, off, 60), SR), P = 60 / bpm, e = ((r.offset - off) % P + P) % P, half = Math.min(e, P - e, Math.abs(e - P / 2));
   console.log(`beat finder ${T.Snd.SONGS[idx].name} ${bpm} @${off}: ${r.bpm} @${r.offset.toFixed(3)} (${(Math.min(e, P - e) * 1000).toFixed(0)}ms off) steady ${r.steady}`);
   ok(Math.abs(r.bpm - bpm) < .05 && half < .02 && r.steady, `beat finder ${bpm}`);
+}
+// two-key controls: drives are pressed on the beat, cuts are held and let go on the beat
+function two(st, idx, aim, limit) { // aim(shot) -> list of [seconds from the beat, 'hold' or 'letGo', side]
+  T.start(st, idx); let last = null, todo = []; const end = clock + limit;
+  while (clock < end && !(T.M.over && !T.M.events.length)) {
+    step(); const s = T.M.shot;
+    if (s && s !== last && !s.done) { last = s; todo = todo.concat(aim(s).map(([d, f, side]) => [s.t + d, f, side])).sort((a, b) => a[0] - b[0]); }
+    while (todo.length && T.Snd.now() >= todo[0][0] - 1 / 120) { const [at, f, side] = todo.shift(); T[f](side, at); }
+  }
+  return T.M;
+}
+const err = () => (Math.random() - .5) * .16, tap = s => { const e = err(); return [[e, 'hold', s.side], [e + .1, 'letGo', s.side]]; }, slice = s => [[-.2, 'hold', s.side], [err(), 'letGo', s.side]];
+if (!part || part === 'c') {
+  T.setTwoKeys(true);
+  for (const i of [1, 9, 13, 14]) { const m = two(T.STAGES[i], i, s => s.type === 'cut' ? slice(s) : tap(s), 600); ok(m.over && m.me === T.STAGES[i].goal && m.op === 0, `two keys win stage ${i + 1} (${m.me}:${m.op})`); }
+  let m = two(T.STAGES[1], 1, tap, 200); ok(m.over && m.me === 0, 'tapping a cut loses');
+  m = two(T.STAGES[0], 0, slice, 200); ok(m.over && m.me === 0, 'holding and letting go on a drive loses');
+  m = two(T.STAGES[1], 1, s => [[-.2, 'hold', 1 - s.side], [0, 'letGo', 1 - s.side]], 200); ok(m.over && m.me === 0, 'wrong side loses');
+  m = two(T.STAGES[0], 0, s => [[0, 'letGo', s.side], [0, 'hold', s.side]], 300); ok(m.me === 3 && m.op === 0, 'a drive key may be kept down until the next ball');
+  T.setTwoKeys(false);
 }
 (async () => {
   // custom music from file to result
