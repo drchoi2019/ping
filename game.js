@@ -383,8 +383,9 @@ addEventListener('blur', () => dropKeys());
 addEventListener('keydown', e => {
   if (waiting) { e.preventDefault(); return setKey(e.code); }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = Object.keys(keymap).find(k => keymap[k].includes(e.code)); // physical keys, so the Korean input mode works too
+  if (e.repeat) { if (k) e.preventDefault(); return; } // a held key: unhandled repeats make the Mac app beep
   if (k && screen === 'play') { e.preventDefault(); return input(k, e.timeStamp); }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (screen === 'paused') resume(); else back();

@@ -73,6 +73,13 @@ final class Files: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+/// No system beep for keys the game does not use.
+final class GameWindow: NSWindow {
+    override func noResponder(for eventSelector: Selector) {
+        if eventSelector != #selector(keyDown(with:)) { super.noResponder(for: eventSelector) }
+    }
+}
+
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
@@ -90,7 +97,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         web.uiDelegate = self
         web.navigationDelegate = self
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 800),
+        window = GameWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 800),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "PinG"
         window.contentMinSize = NSSize(width: 420, height: 600)
