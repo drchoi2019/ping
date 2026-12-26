@@ -282,7 +282,10 @@ function finish(won, t) {
 }
 
 // ---------- screens ----------
-const setBg = c => document.documentElement.style.setProperty('--bg', c);
+function setBg(c) {
+  document.documentElement.style.setProperty('--bg', c);
+  if (window.Shell && Shell.background) Shell.background(c); // the strip beside the camera hole in the Android app
+}
 function show(name) {
   screen = name;
   for (const id of ['menu', 'stages', 'help', 'keys', 'sound', 'custom', 'paused', 'result']) $(id).classList.toggle('hide', id !== name);
@@ -388,6 +391,7 @@ function back() {
 }
 
 // ---------- key settings ----------
+const touch = document.documentElement.classList.contains('touch');
 const DEFAULT_KEYS = { q: 'KeyQ', w: 'KeyW', a: 'KeyA', s: 'KeyS' };
 let keymap = store.get('keys', DEFAULT_KEYS), waiting = null;
 const keyName = k => {
@@ -397,6 +401,7 @@ const keyName = k => {
 function drawKeys() {
   document.querySelectorAll('[data-key]').forEach(b => { b.textContent = waiting === b.dataset.key ? '...' : keyName(b.dataset.key); });
   document.querySelectorAll('[data-pad]').forEach(b => { b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' '); });
+  $('padInfo').textContent = padNames.length ? `Connected: ${padNames.join(', ').slice(0, 60)}` : 'No gamepad found yet. Press a button on it.';
 }
 function setKey(code) {
   if (code !== 'Escape') { // a key that is already taken changes places
@@ -413,10 +418,13 @@ $('keysReset').onclick = () => { waiting = null; keymap = DEFAULT_KEYS; padmap =
 // ---------- gamepad ----------
 // Inputs by name: B3 = button 3, A1- = axis 1 towards minus, HU = up on a hat switch. By default the D-pad is backhand
 // and the right-hand buttons are forehand, with drive above cut.
-const DEFAULT_PAD = { q: ['B12', 'A1-', 'HU'], w: ['B3'], a: ['B13', 'A1+', 'HD'], s: ['B0'] };
+const DEFAULT_PAD = { q: ['B12', 'A1-', 'HU'], w: ['B3'], a: ['B13', 'A1+', 'HD'], s: [window.nativePad ? 'B1' : 'B0'] };
+if (window.nativePad) { DEFAULT_PAD.q.shift(); DEFAULT_PAD.a.shift(); } // the Mac app names buttons in the pad's own order, where the D-pad is no button
+let padNames = []; // pads reported by the Mac app
 let padmap = store.get('pad', DEFAULT_PAD);
 const padHeld = {}, hats = {};
-const padName = n => ({ B12: '↑', B13: '↓', B14: '←', B15: '→', 'A1-': '↑', 'A1+': '↓', 'A0-': '←', 'A0+': '→', HU: '↑', HD: '↓', HL: '←', HR: '→' }[n] || (n[0] === 'B' ? `${+n.slice(1) + 1}` : n));
+const MICRO = { B0: 'A', B1: 'B', B3: 'X', B4: 'Y', B6: 'L', B7: 'R', B8: 'L2', B9: 'R2', B10: '−', B11: '+' };
+const padName = n => window.nativePad && padNames.some(p => p.includes('8BitDo')) && MICRO[n] || ({ B12: '↑', B13: '↓', B14: '←', B15: '→', 'A1-': '↑', 'A1+': '↓', 'A0-': '←', 'A0+': '→', HU: '↑', HD: '↓', HL: '←', HR: '→' }[n] || (n[0] === 'B' ? `${+n.slice(1) + 1}` : n));
 function padInputs(pad) {
   const on = new Set();
   pad.buttons.forEach((b, i) => { if (b.pressed || b.value > .5) on.add('B' + i); });
@@ -440,19 +448,25 @@ function setPad(name) {
   store.set('pad', padmap);
   waiting = null; drawKeys();
 }
+function padDown(name, stamp) {
+  if (waiting) return setPad(name);
+  const k = Object.keys(padmap).find(k => padmap[k].includes(name)), [start, select] = window.nativePad ? ['B11', 'B10'] : ['B9', 'B8'];
+  if (screen === 'play' && k) input(k, stamp);
+  else if (name === start) { if (screen === 'play') pause(); else go(); }
+  else if (name === select) back();
+}
+function padsConnected(names) { padNames = names; drawKeys(); }
 function pollPads() {
-  if (!navigator.getGamepads || document.hidden) return;
+  if (window.nativePad || !navigator.getGamepads || document.hidden) return;
   for (const pad of navigator.getGamepads()) {
     if (!pad || !pad.connected) continue;
     const on = padInputs(pad), was = padHeld[pad.index] || on; // whatever is held when the pad appears does not count
     padHeld[pad.index] = on;
+    if (!padNames.includes(pad.id)) padsConnected([pad.id]);
     for (const name of on) {
       if (was.has(name)) continue;
-      if (waiting) { setPad(name); break; }
-      const k = Object.keys(padmap).find(k => padmap[k].includes(name)), n = performance.now(), age = n - pad.timestamp;
-      if (screen === 'play' && k) input(k, age > 0 && age < 30 ? pad.timestamp : n);
-      else if (name === 'B9') { if (screen === 'play') pause(); else go(); } // Start or +
-      else if (name === 'B8') back(); // Select or -
+      const n = performance.now(), age = n - pad.timestamp;
+      padDown(name, age > 0 && age < 30 ? pad.timestamp : n);
     }
   }
 }
@@ -852,7 +866,7 @@ function frame() {
   if (M.wreck) drawCracks(M.wreck);
   person(M.meP, ME_Y - (M.meP.push ? 13 * Math.exp(-Math.max(0, v - M.meP.push) * 7) : 0), v, bob);
   if (hot) { // ring closing in on the contact point, with the key to press
-    text(keyName(hot), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
+    if (!touch) text(keyName(hot), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
     const left = M.shot.t - t;
     if (left > 0 && left < .6) { line(2); g.globalAlpha = .6; g.beginPath(); g.arc(M.shot.C.x, M.shot.C.y - M.shot.C.z, 8 + left * 55, 0, 7); g.stroke(); g.globalAlpha = 1; }
   }

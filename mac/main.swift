@@ -77,6 +77,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     var window: NSWindow!
     var web: WKWebView!
     let files = Files()
+    let pads = Pads()
     var ready: Version? // downloaded, but not running yet
 
     func applicationDidFinishLaunching(_ note: Notification) {
@@ -84,6 +85,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         config.setURLSchemeHandler(files, forURLScheme: "ping")
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(self, name: "update")
+        config.userContentController.addUserScript(WKUserScript(source: "window.nativePad = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: config)
         web.uiDelegate = self
         web.navigationDelegate = self
@@ -99,13 +101,20 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         window.makeFirstResponder(web)
         web.load(URLRequest(url: URL(string: "ping://game/index.html")!))
         NSApp.activate()
+        pads.onPress = { [weak self] name, age in
+            guard NSApp.isActive else { return }
+            self?.web.evaluateJavaScript("padDown('\(name)', performance.now() - \(age))")
+        }
+        pads.onChange = { [weak self] _ in self?.showPads() }
+        pads.start()
         Task { ready = try? await Updater.fetch(); offer() }
     }
 
+    func showPads() { web.callAsyncJavaScript("padsConnected(names)", arguments: ["names": pads.connected], in: nil, in: .page) }
     func offer() {
         if let ready { web.callAsyncJavaScript("updateReady(version)", arguments: ["version": ready.version], in: nil, in: .page) }
     }
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { offer() }
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { offer(); showPads() }
 
     // The UPDATE button in the game
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

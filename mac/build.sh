@@ -30,6 +30,6 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift -o "$APP/Contents/MacOS/PinG"
+swiftc -O -swift-version 5 -target arm64-apple-macos14.0 main.swift Pads.swift -o "$APP/Contents/MacOS/PinG"
 codesign --force --sign - "$APP"
 echo "Built $APP"

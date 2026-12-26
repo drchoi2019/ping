@@ -16,7 +16,7 @@ class AC {
 }
 const g2d = new Proxy({ getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) }, { get: (o, k) => k in o ? o[k] : (...a) => { a.forEach(v => { if (typeof v === 'number' && !isFinite(v)) throw Error('NaN drawn in ' + String(k)); }); }, set: (o, k, v) => (o[k] = v, true) });
 const els = {};
-const el = id => els[id] || (els[id] = { id, dataset: {}, style: { setProperty() {} }, h: {}, classList: { s: new Set(), add() {}, remove() {}, toggle() {} },
+const el = id => els[id] || (els[id] = { id, dataset: {}, style: { setProperty() {} }, h: {}, classList: { s: new Set(), contains: () => false, add() {}, remove() {}, toggle() {} },
   addEventListener() {}, appendChild() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 500, height: 640 }), getContext: () => g2d });
 const padEls = ['q', 'w', 'a', 's'].map(k => { const e = el('pad' + k); e.dataset.k = k; return e; });
 const ls = {};
@@ -27,7 +27,7 @@ const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Obje
   document: { getElementById: el, querySelectorAll: q => q === '#pad button' ? padEls : [], documentElement: el('root'), createElement: () => el('x' + Math.random()), addEventListener() {} } };
 box.window = box; vm.createContext(box);
 vm.runInContext(fs.readFileSync(dir + '/version.js', 'utf8') + fs.readFileSync(dir + '/samples.js', 'utf8') + fs.readFileSync(dir + '/beat.js', 'utf8') + fs.readFileSync(dir + '/audio.js', 'utf8') + fs.readFileSync(dir + '/game.js', 'utf8') +
-  ';globalThis.T={setVolume,volume,pollPads,padInputs,get padmap(){return padmap},Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get cam(){return cam},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
+  ';globalThis.T={padDown,padsConnected,padName,setVolume,volume,pollPads,padInputs,get padmap(){return padmap},Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get cam(){return cam},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
 const T = box.T, fail = [];
 const ok = (c, m) => { if (!c) { fail.push(m); console.log('FAIL', m); } };
 const step = () => { clock += 1 / 60; timers.forEach(f => f && f()); const f = raf; raf = null; f && f(); };

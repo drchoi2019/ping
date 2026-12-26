@@ -21,7 +21,7 @@
   .hide { display: none !important; }
 
   #pad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  #pad button { height: clamp(48px, 9.5dvh, 76px); display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 28px; }
+  #pad button { height: clamp(48px, 9.5dvh, 76px); display: flex; align-items: center; justify-content: center; gap: 10px; font-size: clamp(15px, 4.6vw, 20px); white-space: nowrap; }
   #pad button.on { transform: translateY(4px); background: #fff; }
   #pad button.cue { background: #ffffffb0; }
   #pad i { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink); background: var(--red); flex: none; }
@@ -59,7 +59,7 @@
   .keys small { display: block; margin-top: 4px; font-size: 12px; opacity: .6; }
   .vol { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; max-width: 320px; text-align: left; font-size: 18px; }
   .vol input { grid-column: 1 / 3; width: 100%; accent-color: var(--ink); }
-  .touch .desk { display: none; }
+  .touch .desk, .touch #help .keys b { display: none; }
   #version { font-size: 12px; opacity: .55; margin-top: 8px; }
   html.inv { filter: invert(1); }
   #fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
@@ -77,10 +77,10 @@
 <div id="app">
   <div id="stage"><canvas id="cv"></canvas></div>
   <div id="pad">
-    <button data-k="q" aria-label="Backhand drive"><i></i>Q</button>
-    <button data-k="w" aria-label="Forehand drive"><i></i>W</button>
-    <button data-k="a" class="cut" aria-label="Backhand cut"><i></i>A</button>
-    <button data-k="s" class="cut" aria-label="Forehand cut"><i></i>S</button>
+    <button data-k="q" aria-label="Backhand drive"><i></i>BACK DRIVE</button>
+    <button data-k="w" aria-label="Forehand drive"><i></i>FORE DRIVE</button>
+    <button data-k="a" class="cut" aria-label="Backhand cut"><i></i>BACK CUT</button>
+    <button data-k="s" class="cut" aria-label="Forehand cut"><i></i>FORE CUT</button>
   </div>
   <button id="pauseBtn" class="hide" aria-label="Pause"></button>
 
@@ -122,6 +122,7 @@
       <button class="r" data-set="q"><b data-key="q"></b>Backhand Drive<small data-pad="q"></small></button><button class="r" data-set="w"><b data-key="w"></b>Forehand Drive<small data-pad="w"></small></button>
       <button data-set="a"><b data-key="a"></b>Backhand Cut<small data-pad="a"></small></button><button data-set="s"><b data-key="s"></b>Forehand Cut<small data-pad="s"></small></button>
     </div>
+    <p id="padInfo" style="font-size:13px"></p>
     <div class="row"><button class="wide dark" data-go="menu">DONE</button><button id="keysReset" class="wide">RESET</button></div>
   </div>
 
@@ -155,10 +156,10 @@
     <div class="row"><button id="rMain" class="wide dark"></button><button class="wide" data-go="menu">MENU</button></div>
   </div>
 </div>
-<script src="version.js?v=202612260112"></script>
-<script src="samples.js?v=202612260112"></script>
-<script src="beat.js?v=202612260112"></script>
-<script src="audio.js?v=202612260112"></script>
-<script src="game.js?v=202612260112"></script>
+<script src="version.js?v=202612260116"></script>
+<script src="samples.js?v=202612260116"></script>
+<script src="beat.js?v=202612260116"></script>
+<script src="audio.js?v=202612260116"></script>
+<script src="game.js?v=202612260116"></script>
 </body>
 </html>

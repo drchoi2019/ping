@@ -1,7 +1,10 @@
 package com.chs.ping
 
+import android.animation.ObjectAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -20,6 +23,7 @@ import kotlin.concurrent.thread
 /** Shows the web game full screen, from the newest version on this phone. */
 class MainActivity : Activity() {
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private lateinit var updater: Updater
     @Volatile private var folder: java.io.File? = null // null = the version inside the app
     private var ready: String? = null // downloaded, but not running yet
@@ -44,7 +48,8 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView, url: String) = offer()
             }
         }
-        val root = FrameLayout(this)
+        root = FrameLayout(this)
+        root.setBackgroundColor(getColor(R.color.icon_background)) // the title screen's colour
         root.addView(web)
         root.setOnApplyWindowInsetsListener { view, insets -> // keep clear of the camera hole
             val cut = insets.getInsets(WindowInsets.Type.displayCutout())
@@ -91,6 +96,14 @@ class MainActivity : Activity() {
             ready = null
             folder = updater.newest()
             web.reload()
+        }
+
+        /** Gives the strip beside the camera hole the colour of the stage, as fast as the page changes. */
+        @JavascriptInterface
+        fun background(color: String) = runOnUiThread {
+            val to = runCatching { Color.parseColor(color) }.getOrNull() ?: return@runOnUiThread
+            val from = (root.background as? ColorDrawable)?.color ?: to
+            ObjectAnimator.ofArgb(root, "backgroundColor", from, to).setDuration(350).start()
         }
     }
 
