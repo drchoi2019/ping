@@ -13,7 +13,7 @@ const STAGES = [
   { bg: '#ffcb3a', bpm: [106, 126], song: 4, key: 0, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#cdbbff', bpm: [116, 140], song: 0, key: -2, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#ff9d6b', bpm: [112, 134], song: 1, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
-  { bg: '#7fe3c4', bpm: [118, 142], song: 2, key: 2, mode: 'groove', types: BOTH, need: 14, goal: 5 },
+  { bg: '#7fe3c4', bpm: [116, 138], song: 2, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
   { bg: '#ff8f9c', bpm: [120, 144], song: 3, key: -2, mode: 'random', types: BOTH, need: 16, goal: 5 },
   { bg: '#ffffff', bpm: [120, 146], song: 4, key: 2, mode: 'random', types: BOTH, need: 18, goal: 5 },
   { bg: '#ffd9a0', bpm: [112, 136], song: 0, key: 3, mode: 'off', types: BOTH, need: 14, goal: 5 },
