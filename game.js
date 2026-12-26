@@ -177,7 +177,7 @@ function press(k, t) {
   shot.done = true;
   const right = type === shot.type, perfect = Math.abs(dt) <= PERFECT;
   const win = right && !M.st.endless && M.energy + (perfect ? 2 : 1) >= M.st.need;
-  Snd.sfx(type, 0, win ? 1.6 : type === 'drive' ? 1 : 1.05, panOf(shot.C.x)); // a winning shot is the same sound, only louder
+  Snd.sfx(type, 0, win ? 1.6 : right && perfect ? 1.3 : type === 'drive' ? 1 : 1.05, panOf(shot.C.x)); // perfect and winning shots are the same sound, only louder
   if (!right) return type === 'drive' ? netMiss(shot, t) : overMiss(shot, t);
   hit(shot, t, perfect, win);
 }
@@ -186,6 +186,7 @@ function hit(shot, t, perfect, win) {
   const TT = Snd.stepTime, st = M.st, drive = shot.type === 'drive';
   M.returns++; M[perfect ? 'perfect' : 'good']++; M.energy += perfect ? 2 : 1;
   say(perfect ? 'PERFECT' : 'GOOD', t);
+  if (perfect) shake(.42); // about half as strong as a winning shot
   const s0 = comeback(shot.s1, shot.type, shot.s1 - shot.s0), sb = bounceStep(shot.s1, s0), tb = Math.max(TT(sb), t + .06), t0 = TT(s0);
   const last = win && M.me + 1 >= st.goal, spot = newOppSpot();
   if (win) { // out of the opponent's reach
