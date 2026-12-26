@@ -26,6 +26,7 @@ const ENDLESS = { bg: STAGES[0].bg, endless: true, types: BOTH };
 const CLIMB = 16; // phrases until a stage reaches its top tempo
 const KEYS = { q: ['drive', 0], w: ['drive', 1], a: ['cut', 0], s: ['cut', 1] }; // [type, side], 0 = left/backhand
 const PERFECT = .045, GOOD = .11, EARLY = .22;
+const LET_GO = .16, LET_GO_PERFECT = .06; // letting go of a key is less exact than pressing it, so two-key cuts get more room
 const RED = '#f0452f', BLACK = '#1d1a1a', INK = '#3a2320';
 const W = 400, H = 480, T = { x0: 112, x1: 288, y0: 196, y1: 380, net: 288 };
 const HAND = [33, -8], ME_Y = 398, OPP_Y = 122;
@@ -47,13 +48,16 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // next hit of the pattern, at least one beat away (a rally can come in from another mode between two hits)
 const inGroove = (q, at) => q.s0 + (q.song.groove.find(c => c > at + 1) ?? (q.len - at > 1 ? q.len : q.len + 2));
 function arrival(s, type) { // step at which the opponent's shot reaches the player
-  const q = Snd.phraseOf(s), drive = type === 'drive';
+  const q = Snd.phraseOf(s), drive = type === 'drive', roomy = twoKeys && !drive; // a key has to be held first, so never just one beat
   switch (q.mode) {
-    case 'groove': return inGroove(q, s - q.s0);
+    case 'groove': {
+      const n = inGroove(q, s - q.s0), r = Snd.phraseOf(n);
+      return roomy && n - s < 3 ? inGroove(r, n - r.s0) : n;
+    }
     case 'half': return s + (drive ? 2 : 4);
-    case 'random': return s + pick([2, 4]);
+    case 'random': return s + (roomy ? 4 : pick([2, 4]));
     case 'off': return s + (drive ? 3 : 5);
-    case 'mix': return s + pick([2, 3, 4]);
+    case 'mix': return s + pick(roomy ? [3, 4] : [2, 3, 4]);
     default: return s + q.song.slow;
   }
 }
@@ -161,21 +165,23 @@ function oppShot(s0, type, spot) {
     M.ball = { type, t0, segs: [seg(t0, tb, spot.c, B, arc(drive, s1 - s0)), seg(tb, t1, B, C, arc(drive, s1 - s0) / 2), seg(t1, t1 + .24, C, F, 4), seg(t1 + .24, t1 + .55, F, G, 26)] };
     const shot = M.shot = { type, side, t: t1, s0, s1, C, done: false };
     M.meP.tx = C.x + (side ? -HAND[0] : HAND[0]);
-    later(t1 + GOOD, () => { if (!shot.done) miss(shot, 'MISS!', t1 + GOOD); });
+    const end = t1 + room(shot);
+    later(end, () => { if (!shot.done) miss(shot, 'MISS!', end); });
   });
 }
 
 // ---------- player ----------
+const room = shot => twoKeys && shot.type === 'cut' ? LET_GO : GOOD; // how far from the beat a shot still counts
 function press(k, t) {
   if (!M || paused || M.over) return;
   const [type, side] = KEYS[k], shot = M.shot;
   M.meP.swing = { t, type, side };
   const dt = shot && !shot.done ? t - shot.t : null;
-  if (dt === null || dt < -EARLY || dt > GOOD) { Snd.sfx('whoosh', 0, .3); return; }
-  if (dt < -GOOD) return Snd.sfx('whoosh', 0, .45), miss(shot, 'EARLY!', t);
+  if (dt === null || dt < -EARLY || dt > room(shot)) { Snd.sfx('whoosh', 0, .3); return; }
+  if (dt < -room(shot)) return Snd.sfx('whoosh', 0, .45), miss(shot, 'EARLY!', t);
   if (side !== shot.side) return Snd.sfx('whoosh', 0, .45), miss(shot, 'WRONG SIDE!', t);
   shot.done = true;
-  const right = type === shot.type, perfect = Math.abs(dt) <= PERFECT;
+  const right = type === shot.type, perfect = Math.abs(dt) <= (room(shot) === GOOD ? PERFECT : LET_GO_PERFECT);
   const win = right && !M.st.endless && M.energy + (perfect ? 2 : 1) >= M.st.need;
   Snd.sfx(type, 0, win ? 1.6 : right && perfect ? 1.3 : type === 'drive' ? 1 : 1.05, panOf(shot.C.x)); // perfect and winning shots are the same sound, only louder
   if (!right) return type === 'drive' ? netMiss(shot, t) : overMiss(shot, t);
@@ -189,14 +195,15 @@ const held = [null, null]; // per side: { t, used: the press itself was already 
 const ahead = (shot, t) => shot && !shot.done ? t - shot.t : NaN; // NaN: no ball to hit
 function hold(side, t) {
   const shot = M && M.shot, dt = ahead(shot, t), h = held[side] = { t, used: false };
-  if (!(dt >= (shot && shot.type === 'cut' ? -GOOD : -EARLY) && dt <= GOOD)) return; // getting ready for a cut
+  // before a cut this is getting ready, even a little late; only a press right on the beat is a drive
+  if (!(shot && shot.type === 'cut' ? Math.abs(dt) <= LET_GO_PERFECT : dt >= -EARLY && dt <= GOOD)) return;
   h.used = true;
   press(side ? 'w' : 'q', t);
 }
 function letGo(side, t) {
   const h = held[side], shot = M && M.shot, dt = ahead(shot, t);
   held[side] = null;
-  if (!h || !(dt >= -EARLY && dt <= GOOD)) return;
+  if (!h || !(dt >= -EARLY && dt <= room(shot))) return;
   // letting go of the last drive's key late, or of a key held by mistake before a drive, is no shot
   if ((h.used || shot.type === 'drive') && dt < -GOOD || h.used && shot.type === 'drive') return;
   press(side ? 's' : 'a', t);

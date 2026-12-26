@@ -136,6 +136,8 @@ const err = () => (Math.random() - .5) * .16, tap = s => { const e = err(); retu
 if (!part || part === 'c') {
   T.setTwoKeys(true);
   for (const i of [1, 9, 13, 14]) { const m = two(T.STAGES[i], i, s => s.type === 'cut' ? slice(s) : tap(s), 600); ok(m.over && m.me === T.STAGES[i].goal && m.op === 0, `two keys win stage ${i + 1} (${m.me}:${m.op})`); }
+  const slow = s => [[Math.max(s.s0 && T.Snd.stepTime(s.s0) - s.t + .4, -.3), 'hold', s.side], [(Math.random() - .5) * .28, 'letGo', s.side]]; // sees the ball for .4 s, lets go up to .14 s off
+  for (const i of [7, 9, 13, 14]) { const m = two(T.STAGES[i], i, s => { if (s.type === 'cut') ok(s.s1 - s.s0 >= 3 && s.s1 - s.s0 <= 6, `cut of ${s.s1 - s.s0} steps`); return s.type === 'cut' ? slow(s) : tap(s); }, 600); ok(m.over && m.me === T.STAGES[i].goal && m.op === 0, `late hold and loose release win stage ${i + 1} (${m.me}:${m.op})`); }
   let m = two(T.STAGES[1], 1, tap, 200); ok(m.over && m.me === 0, 'tapping a cut loses');
   m = two(T.STAGES[0], 0, slice, 200); ok(m.over && m.me === 0, 'holding and letting go on a drive loses');
   m = two(T.STAGES[1], 1, s => [[-.2, 'hold', 1 - s.side], [0, 'letGo', 1 - s.side]], 200); ok(m.over && m.me === 0, 'wrong side loses');
