@@ -9,17 +9,17 @@ const STAGES = [
   { bg: '#9ffbff', bpm: [104, 124], song: 0, key: 0, mode: 'even', types: ['drive'], need: 6, goal: 3, hint: true },
   { bg: '#ffff2e', bpm: [144, 174], song: 1, key: 0, mode: 'even', types: ['cut'], need: 6, goal: 3, hint: true },
   { bg: '#ffb3c8', bpm: [112, 136], song: 2, key: 0, mode: 'even', types: BOTH, need: 8, goal: 3, hint: true },
-  { bg: '#a6f0a0', bpm: [84, 102], song: 3, key: 0, mode: 'half', types: BOTH, need: 10, goal: 5 },
+  { bg: '#a6f0a0', bpm: [112, 132], song: 3, key: 0, mode: 'half', types: BOTH, need: 10, goal: 5 },
   { bg: '#ffcb3a', bpm: [106, 126], song: 4, key: 0, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#cdbbff', bpm: [116, 140], song: 0, key: -2, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#ff9d6b', bpm: [112, 134], song: 1, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
   { bg: '#7fe3c4', bpm: [118, 142], song: 2, key: 2, mode: 'groove', types: BOTH, need: 14, goal: 5 },
-  { bg: '#ff8f9c', bpm: [98, 122], song: 3, key: -2, mode: 'random', types: BOTH, need: 16, goal: 5 },
+  { bg: '#ff8f9c', bpm: [120, 144], song: 3, key: -2, mode: 'random', types: BOTH, need: 16, goal: 5 },
   { bg: '#ffffff', bpm: [120, 146], song: 4, key: 2, mode: 'random', types: BOTH, need: 18, goal: 5 },
   { bg: '#ffd9a0', bpm: [112, 136], song: 0, key: 3, mode: 'off', types: BOTH, need: 14, goal: 5 },
   { bg: '#b9e6ff', bpm: [132, 158], song: 1, key: -3, mode: 'off', types: BOTH, need: 16, goal: 5 },
   { bg: '#e3ff8a', bpm: [124, 150], song: 2, key: -2, mode: 'off', types: BOTH, need: 18, goal: 5 },
-  { bg: '#f7a8ff', bpm: [100, 126], song: 3, key: 2, mode: 'mix', types: BOTH, need: 18, goal: 5 },
+  { bg: '#f7a8ff', bpm: [122, 148], song: 3, key: 2, mode: 'mix', types: BOTH, need: 18, goal: 5 },
   { bg: '#ffb52e', bpm: [126, 152], song: 4, key: -2, mode: 'mix', types: BOTH, need: 20, goal: 5 }
 ];
 const ENDLESS = { bg: STAGES[0].bg, endless: true, types: BOTH };
@@ -39,7 +39,7 @@ function planOf(st) {
   return p => {
     const q = Math.max(0, p - 1), part = Math.floor(q / 8), song = part % 5;
     const modes = part < 3 ? ['even', 'half', 'groove', 'random'] : ['half', 'off', 'random', 'mix'];
-    return { song, key: 0, mode: modes[(q >> 1) % 4], f: p ? q % 8 : 7, bpm: [104, 116, 112, 84, 106][song] * Math.min(1.5, 1 + q * .01) };
+    return { song, key: 0, mode: modes[(q >> 1) % 4], f: p ? q % 8 : 7, bpm: [104, 116, 112, 116, 106][song] * Math.min(1.5, 1 + q * .01) };
   };
 }
 const BEAT = 2; // steps in a beat, so an odd step is an off-beat
@@ -182,6 +182,7 @@ function press(k, t) {
   hit(shot, t, perfect, win);
 }
 
+const SLOW = .95; // seconds of slow motion on the match-winning shot
 function hit(shot, t, perfect, win) {
   const TT = Snd.stepTime, st = M.st, drive = shot.type === 'drive';
   M.returns++; M[perfect ? 'perfect' : 'good']++; M.energy += perfect ? 2 : 1;
@@ -200,11 +201,12 @@ function hit(shot, t, perfect, win) {
   if (win) {
     const F = { x: spot.c.x + (spot.c.x - 200) * .4, y: 128, z: 0 };
     segs.push(seg(t0, t0 + .28, spot.c, F, 4), seg(t0 + .28, t0 + .6, F, { x: F.x + (F.x - 200) * .25, y: 108, z: 0 }, 18));
-    Snd.sfx('floor', t0 + .28, .4, panOf(F.x));
+    // the match-winning ball is seen in slow motion after the bounce, so its landing is heard later
+    Snd.sfx('floor', last ? tb + SLOW + Math.max(0, t0 + .28 - tb - SLOW * .28) / 2.4 : t0 + .28, .4, panOf(F.x));
     M.opP.swing = { t: t0, type: shot.type, side: spot.c.x > 200 ? 1 : 0 };
     smashHit(t, shot.C, last);
     Snd.duck(0, Snd.ctx.currentTime + .16, .3);
-    later(tb, () => { thump(B); if (last) M.wreck = { t: tb, B, cracks: makeCracks(B) }; });
+    later(tb, () => { thump(B); if (last) { M.wreck = { t: tb, B, cracks: makeCracks(B) }; cam.slow = tb + SLOW; } });
     later(t0, () => { M.opP.stagger = { t: t0, dir: spot.c.x > 200 ? 1 : -1 }; shake(.25); });
     later(t0 + .1, () => point(true, t0 + .1));
   } else oppShot(s0, pickType(st, s0), spot);
@@ -545,7 +547,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // no shaki
 const TAU = Math.PI * 2;
 let bits = [], cam = null; // bits: short-lived shapes, timed by the visual clock M.v
 function resetFx() {
-  bits = []; cam = { trauma: 0, zoom: 0, zt: -9, x: 200, y: 240, hold: -9, flash: 0 };
+  bits = []; cam = { trauma: 0, zoom: 0, zt: -9, x: 200, y: 240, hold: -9, slow: -9, flash: 0 };
   fx.width = 0;
 }
 const shake = a => { cam.trauma = Math.min(1, cam.trauma + a); };
@@ -794,10 +796,10 @@ function frame() {
   const step = Snd.stepAt(t), ph = Snd.phraseOf(Math.max(0, step)), dt = Math.min(.05, Math.max(0, t - M.last));
   if (M.st.endless && ph.idx !== M.song) { M.song = ph.idx; setBg(STAGES[ph.idx].bg); } // the medley changes colour with the song
   M.last = t;
-  // visual clock: stops, then catches up with the music
+  // visual clock: stops, slows down, then catches up with the music
   if (!M.v) M.v = t;
   const v0 = M.v;
-  if (t >= cam.hold) M.v = Math.min(t, Math.max(t - 1.2, M.v + dt * 2.4));
+  if (t >= cam.hold) M.v = t < cam.slow ? M.v + dt * .28 : Math.min(t, Math.max(t - 1.2, M.v + dt * 2.4));
   M.v = Math.min(M.v, t);
   const v = M.v, dv = Math.min(.05, Math.max(0, v - v0)), beat = Snd.stepAt(v) / 2;
   for (const p of [M.meP, M.opP]) p.x += (p.tx - p.x) * (1 - Math.exp(-dv * 13));

@@ -1,5 +1,5 @@
 'use strict';
-// Racket and table sounds are recordings (samples.js). Everything else is synthesized, including five songs (bossa nova, waltz, synth-pop, hip-hop, disco).
+// Racket and table sounds are recordings (samples.js). Everything else is synthesized, including five songs (bossa nova, waltz, synth-pop, trot, disco).
 const Snd = (() => {
   let ctx = null, sr = 44100, master, musicBus, sfxBus, verb;
   const vol = { music: 1, sfx: 1 }, out = {}; // out: per kind [dry, reverb send], set by the volume settings
@@ -116,9 +116,14 @@ const Snd = (() => {
   const synth = (id, m, dur, o) => bufs[id + m] || (bufs[id + m] = mk(dur, d => {
     const f = hz(m), blep = (p, w) => p < w ? (p /= w, p + p - p * p - 1) : p > 1 - w ? (p = (p - 1) / w, p * p + p + p + 1) : 0;
     for (const c of o.det) {
-      const w = f * Math.pow(2, c / 1200) / sr;
+      const w0 = f * Math.pow(2, c / 1200) / sr;
       let p = Math.random();
       for (let i = 0; i < d.length; i++) {
+        let w = w0;
+        if (o.vib) { // slides up into the note, then a wide vibrato sets in
+          const t = i / sr;
+          w *= Math.pow(2, (o.vib * Math.min(1, Math.max(0, t - .16) / .2) * Math.sin(2 * Math.PI * 6 * t) - 110 * Math.exp(-t / .03)) / 1200);
+        }
         let v = 2 * p - 1 - blep(p, w);
         if (o.pulse) { const q = (p + o.pulse) % 1; v -= 2 * q - 1 - blep(q, w); }
         d[i] += v;
@@ -138,11 +143,7 @@ const Snd = (() => {
   const arp = m => synth('arp', m, .35, { det: [0], pulse: .5, fc: 500, top: 4200, sweep: .05, att: .002, dec: .12 });
   const synBass = m => synth('sb', m, .6, { det: [-3, 3], fc: 320, top: 2200, sweep: .06, att: .003, dec: .5 });
   const strings = m => synth('str', m, 2, { det: [-13, -4, 5, 12], fc: 3000, top: 4200, sweep: .3, att: .035, dec: 3, trem: .08 });
-  const rhodes = m => bufs['r' + m] || (bufs['r' + m] = mk(2, d => {
-    const f = hz(m);
-    modes(d, [[f, 1, .7], [f * 2, .28, .35], [f * 3, .1, .2], [f * 7, .07, .03]]);
-    for (let i = 0; i < d.length; i++) d[i] *= Math.min(1, i / (sr * .004)) * (1 - .1 * (1 + Math.sin(2 * Math.PI * 4.4 * i / sr)));
-  }));
+  const reed = m => synth('reed', m, 2, { det: [-6, 6], pulse: .36, fc: 2300, top: 3800, sweep: .12, att: .012, dec: 2.6, vib: 38 });
 
   function makeDrums() {
     const kick = (lo, hi, bend, tau, snap) => mk(tau * 4, d => {
@@ -155,8 +156,7 @@ const Snd = (() => {
       click(d, 0, .002, snap);
     });
     bufs.kick = kick(52, 75, .022, .085, .12);   // soft, bossa and waltz
-    bufs.punch = kick(50, 160, .018, .1, .3);    // synth-pop and disco
-    bufs.boom = kick(43, 110, .03, .16, .25);    // hip-hop
+    bufs.punch = kick(50, 160, .018, .1, .3);    // synth-pop, trot and disco
     // Cross-stick is tuned dark and woody so that it never masks the ball.
     bufs.rim = mk(.09, d => { click(d, 0, .001, .2); modes(d, [[510, 1, .013], [835, .6, .010]]); });
     bufs.shake = mk(.08, d => noise(d, 0, .075, 6200, 6000, .9, 1, .35));
@@ -169,7 +169,6 @@ const Snd = (() => {
       for (let i = 0, l = 0, n = sr * .2; i < n; i++) { l += .45 * ((Math.random() * 2 - 1) - l); d[i] += l * .9 * (1 - .5 * i / n) * Math.min(1, (n - i) / (sr * .02)); }
     });
     bufs.hands = mk(.18, d => { for (const t of [0, .011, .021]) noise(d, t, .012, 1500, 1300, .5, .8, .02); noise(d, .03, .14, 1500, 1100, .6, 1, .01); });
-    bufs.crackle = mk(1, d => { for (let i = 0; i < 26; i++) click(d, Math.random() * .98, .0007, .2 + Math.random() * .8); });
   }
 
   const CH = { // [bass root, bass fifth, voicing]
@@ -194,9 +193,9 @@ const Snd = (() => {
     { ...COMMON, name: 'SYNTH-POP', vol: 1.1, groove: [0, 3, 6, 8, 11, 14], ch: 'am f c g am f c g dm am f g dm am e7 e7', band: synthpop,
       mel: [[0,76,2],[2,76,1],[3,79,3],[6,81,2],[8,79,3],[11,76,3],[14,74,2],[16,72,3],[19,74,3],[22,76,2],[24,74,6],[32,76,2],[34,76,1],[35,79,3],[38,81,2],[40,84,3],[43,81,3],[46,79,2],[48,76,3],[51,79,3],[54,76,2],[56,74,6],
         [64,77,3],[67,76,3],[70,74,2],[72,76,6],[78,72,2],[80,81,3],[83,79,3],[86,77,2],[88,79,6],[96,77,3],[99,79,3],[102,81,2],[104,84,3],[107,83,3],[110,81,2],[112,80,6],[120,83,4],[124,76,4]] },
-    { ...COMMON, name: 'HIP-HOP', vol: 0.92, groove: [0, 2, 6, 8, 10, 14], ch: 'Dm Em F Em Dm Em Am A7 Dm Em F Em Dm G13 Am Am', band: hiphop,
-      mel: [[2,74,1],[3,77,1],[4,81,4],[10,79,2],[12,76,3],[18,72,1],[19,74,1],[20,76,2],[22,72,2],[24,71,5],[34,74,1],[35,77,1],[36,81,2],[38,84,2],[42,83,2],[44,79,3],[48,76,3],[51,74,1],[52,72,3],[58,73,2],[60,76,2],[62,79,2],
-        [64,81,3],[67,79,1],[68,77,3],[74,76,2],[76,79,3],[80,77,3],[83,76,1],[84,72,3],[90,71,2],[92,74,3],[96,69,1],[97,72,1],[98,74,2],[100,77,3],[106,79,2],[108,83,3],[112,81,6]] },
+    { ...COMMON, name: 'TROT', vol: 0.85, groove: [0, 2, 6, 8, 10, 14], ch: 'am am dm am f dm e7 e7 c g7 am e7 dm am e7 am', band: trot,
+      mel: [[0,76,3],[3,77,1],[4,76,2],[6,72,2],[8,71,2],[10,72,1],[11,71,1],[12,69,4],[16,74,3],[19,76,1],[20,77,2],[22,81,2],[24,76,6],[32,77,3],[35,76,1],[36,72,2],[38,77,2],[40,74,2],[42,77,2],[44,76,2],[46,74,2],[48,71,3],[51,72,1],[52,74,2],[54,71,2],[56,76,6],
+        [64,79,3],[67,76,1],[68,79,2],[70,84,2],[72,83,3],[75,81,1],[76,79,4],[80,81,3],[83,79,1],[84,76,2],[86,72,2],[88,71,2],[90,74,2],[92,76,4],[96,77,2],[98,77,1],[99,76,1],[100,74,2],[102,77,2],[104,76,3],[107,72,1],[108,69,4],[112,71,2],[114,72,1],[115,71,1],[116,68,2],[118,71,2],[120,69,6]] },
     { ...COMMON, name: 'DISCO', vol: 0.8, groove: [0, 2, 4, 6, 8, 11, 14], ch: 'Am D9 G Em9 Am D9 Bm E7 C D9 Bm Em9 Am D9 G E7', band: disco,
       mel: [[0,84,3],[3,83,1],[4,81,2],[6,79,2],[8,78,3],[11,81,5],[16,83,3],[19,81,1],[20,79,2],[22,78,2],[24,76,3],[27,79,5],[32,84,3],[35,83,1],[36,81,2],[38,76,2],[40,78,3],[43,74,5],[48,78,3],[51,81,1],[52,83,4],[56,80,3],[59,83,5],
         [64,76,2],[66,79,2],[68,84,4],[72,81,2],[74,78,2],[76,74,4],[80,74,2],[82,78,2],[84,83,4],[88,79,2],[90,78,2],[92,76,4],[96,72,2],[98,76,2],[100,81,4],[104,78,2],[106,81,2],[108,84,4],[112,83,7],[120,80,2],[122,83,2],[124,86,4]] }
@@ -268,7 +267,7 @@ const Snd = (() => {
     const hum = () => .9 + Math.random() * .2;
     const n = song.at[form], sings = n && Math.floor(abs / (song.bar * 16)) % 3 !== 2; // the melody rests in every third round
     song.band({
-      t, sd, ph, bar, i: form % song.bar, ch: up(CH[song.ch[bar]]), nx: up(CH[song.ch[(bar + 1) % 16]]), mel: sings ? [n[1] + key, n[2]] : null, hum,
+      t, sd, ph, bar, i: form % song.bar, key, ch: up(CH[song.ch[bar]]), nx: up(CH[song.ch[(bar + 1) % 16]]), mel: sings ? [n[1] + key, n[2]] : null, hum,
       // buffer, delay in steps, gain, pan, length in steps, reverb
       p: (b, at, gain, pan = 0, len = 0, wet = .06) => play(b, t + at * sd, gain * song.vol, pan, 1, musicBus, len * sd, wet)
     });
@@ -309,19 +308,26 @@ const Snd = (() => {
     if (i === 0) ch[2].forEach((n, j) => p(pad(n), 0, .1, j * .3 - .3, 7.6, .3));
     if (mel) p(lead(mel[0]), 0, .17, 0, mel[1], .3);
   }
-  function hiphop({ i, ph, ch, mel, hum, p }) {
-    const sw = .6; // swung sixteenths
-    if (ph === 0 || ph === 5 || ph === 8 || ph === 11) p(bufs.boom, 0, .85);
-    if (ph === 2 || ph === 13) p(bufs.boom, sw, .5);
-    if (i === 2 || i === 6) { p(bufs.snare, 0, .5, 0, 0, .12); p(bufs.hands, 0, .16); }
-    p(bufs.hat, 0, .24 * hum(), .25);
-    if (i % 4 === 1 || ph === 14) p(bufs.hat, sw, .13 * hum(), .25);
-    if (ph === 0 || ph === 8) p(bufs.crackle, 0, .06, 0, 0, 0);
-    if (i === 0) p(bass(ch[0]), 0, .85, 0, 2.4);
-    if (i === 3) p(bass(ch[0]), sw, .5, 0, .8);
-    if (i === 5) p(bass(ch[1]), 0, .65, 0, 1.6);
-    if (i === 0 || i === 3) ch[2].forEach((n, j) => p(rhodes(n), i ? sw : j * .015, .15 * hum(), -.2, i ? 2.6 : 2, .2));
-    if (mel) p(vibes(mel[0]), 0, .2 * hum(), .2, mel[1], .35);
+  function trot({ i, bar, key, ch, mel, hum, p }) {
+    // kung-jjak: kick and bass on every beat, guitar chop on every "and", snare on 2 and 4
+    const fill = bar % 4 === 3 && i >= 6;
+    if (i % 2 === 0) { p(bufs.punch, 0, .82); p(bass(ch[i % 4 ? 1 : 0]), 0, .66, 0, 1.5); }
+    else {
+      ch[2].forEach((n, j) => p(guitar(n), j * .012, .27 * hum(), -.25, .55, .12));
+      p(bufs.hat, 0, .26 * hum(), .25);
+    }
+    if (i === 2 || (i === 6 && !fill)) p(bufs.snare, 0, .36, 0, 0, .12);
+    if (fill) { // the band answers at the end of every line
+      for (const h of [0, .5]) p(bufs.snare, h, (i === 6 ? .22 : .34) + h * .1, 0, 0, .12);
+      ch[2].forEach((n, j) => p(strings(n + 12), 0, .09, j * .3 - .3, .7, .25));
+    }
+    if (!mel) return;
+    // the "kkeokgi": long notes flick through the next higher note of the scale
+    let up = mel[0] + 1;
+    while (![9, 11, 0, 4, 5].includes((up - key + 24) % 12)) up++;
+    const turn = mel[1] >= 3 && up - mel[0] < 4 ? .3 : 0;
+    if (turn) p(reed(up), 0, .13, .12, turn, .2);
+    p(reed(mel[0]), turn, .16 * hum(), .12, mel[1] - turn, .28);
   }
   function disco({ i, bar, ch, mel, hum, p }) {
     // four on the floor, open hat on every "and", octave bass
