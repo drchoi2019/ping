@@ -77,6 +77,23 @@ const Snd = (() => {
     });
     bufs.cheer = crowd({ dur: 3.4, voices: 46, base: [190, 520], spread: .5, hiss: .9, pitch: u => .8 + .45 * Math.sin(Math.PI * Math.min(1, u * 1.15)), vowel: [[760, .16, 1], [1250, .14, .8], [2700, .14, .45]] });
     bufs.boo = crowd({ dur: 3, voices: 34, base: [95, 210], spread: .5, hiss: .25, pitch: u => 1.12 - .3 * u, vowel: [[310, .2, 1], [720, .16, .4], [2300, .2, .05]] });
+    // Layers for winning shots: smash = weight under the racket hit, blast = the ball exploding, crack = the table breaking.
+    const drop = (d, lo, hi, bend, tau, amp) => { let ph = 0; for (let i = 0; i < d.length; i++) { const t = i / sr; ph += 2 * Math.PI * (lo + hi * Math.exp(-t / bend)) / sr; d[i] += amp * Math.sin(ph) * Math.exp(-t / tau); } };
+    const drive = (d, k) => { for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); };
+    bufs.smash = mk(.42, d => {
+      drop(d, 48, 190, .022, .11, 1); click(d, 0, .004, 1.1);
+      noise(d, 0, .11, 3400, 700, .6, 1, .01); modes(d, [[1150, .7, .02], [2300, .5, .012]]); drive(d, 2.2);
+    });
+    bufs.blast = mk(2.2, d => {
+      drop(d, 29, 120, .06, .5, 1.3); click(d, 0, .007, 1.6);
+      noise(d, 0, .5, 2600, 160, .7, 1.5, .01); noise(d, .02, 2, 420, 70, .8, 1.5, .02); drive(d, 2.6);
+    });
+    bufs.crack = mk(.75, d => {
+      for (let i = 0; i < 22; i++) {
+        const t = i < 5 ? i * .013 : .06 + Math.pow(Math.random(), 1.6) * .6, a = i < 5 ? 1 : .5 * (1 - t), f = 420 + Math.random() * 1500;
+        click(d, t, .003, a); modes(d, [[f, a, .014], [f * 1.7, a * .6, .008]], t);
+      }
+    });
     bufs.clap = mk(1.5, d => {
       for (let i = 0; i < 110; i++) {
         const t = Math.pow(Math.random(), 1.3) * 1.3;
@@ -339,6 +356,7 @@ const Snd = (() => {
     if (!music) return;
     clearInterval(music.timer);
     if (music.src) music.src.stop(ctx.currentTime + .4);
+    musicBus.gain.cancelScheduledValues(ctx.currentTime);
     music = null;
     musicBus.gain.setTargetAtTime(0, ctx.currentTime, .08);
   }
@@ -358,6 +376,11 @@ const Snd = (() => {
     if (!s) return;
     live.push(s);
     s.onended = () => { live = live.filter(x => x !== s); };
+  }
+  // Pull the music down from t0 to t1 so that a hit lands in a hole.
+  function duck(t0, t1, level) {
+    musicBus.gain.setTargetAtTime(.62 * level, Math.max(t0, ctx.currentTime), .008);
+    musicBus.gain.setTargetAtTime(.62, Math.max(t1, ctx.currentTime), .12);
   }
   function cancelSfx() { live.forEach(s => { try { s.stop(); } catch (e) {} }); live = []; }
 
@@ -391,7 +414,7 @@ const Snd = (() => {
   }
 
   return {
-    init, sfx, cancelSfx, startMusic, stopMusic, stepTime, stepAt, phrase, phraseOf, now, SONGS, COMMON,
+    init, sfx, duck, cancelSfx, startMusic, stopMusic, stepTime, stepAt, phrase, phraseOf, now, SONGS, COMMON,
     resume: () => { off = null; return ctx.resume(); },
     suspend: () => ctx.suspend(),
     decode: data => ctx.decodeAudioData(data),

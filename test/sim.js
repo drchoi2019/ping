@@ -14,35 +14,36 @@ class AC {
   createDynamicsCompressor() { return node({ threshold: P(0), ratio: P(0), attack: P(0), release: P(0) }); }
   createBufferSource() { return node({ playbackRate: P(1), start(t) { started.push({ t, at: clock, b: this.buffer, g: this.out.gain.value, len: this.out.gain.len && this.out.gain.len - t, bus: this.out.out.out }); }, stop() {} }); }
 }
-const g2d = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => { a.forEach(v => { if (typeof v === 'number' && !isFinite(v)) throw Error('NaN drawn in ' + String(k)); }); }, set: (o, k, v) => (o[k] = v, true) });
+const g2d = new Proxy({ getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }) }, { get: (o, k) => k in o ? o[k] : (...a) => { a.forEach(v => { if (typeof v === 'number' && !isFinite(v)) throw Error('NaN drawn in ' + String(k)); }); }, set: (o, k, v) => (o[k] = v, true) });
 const els = {};
 const el = id => els[id] || (els[id] = { id, dataset: {}, style: { setProperty() {} }, h: {}, classList: { s: new Set(), add() {}, remove() {}, toggle() {} },
-  addEventListener() {}, appendChild() {}, getBoundingClientRect: () => ({ width: 500, height: 640 }), getContext: () => g2d });
+  addEventListener() {}, appendChild() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 500, height: 640 }), getContext: () => g2d });
 const padEls = ['q', 'w', 'a', 's'].map(k => { const e = el('pad' + k); e.dataset.k = k; return e; });
 const ls = {};
-const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Object, Array, Float32Array, Error, HTMLButtonElement: class {}, HTMLInputElement: class {}, HTMLSelectElement: class {}, innerWidth: 500, innerHeight: 800, performance: { now: () => clock * 1000 },
+const box = { console, atob, location: { search: '' }, Math, JSON, Promise, Object, Array, Float32Array, Error, HTMLButtonElement: class {}, HTMLInputElement: class {}, HTMLSelectElement: class {}, innerWidth: 500, innerHeight: 800, navigator: {}, matchMedia: () => ({ matches: false }), performance: { now: () => clock * 1000 },
   localStorage: { getItem: k => ls[k] ?? null, setItem: (k, v) => ls[k] = v }, addEventListener() {}, requestAnimationFrame: f => raf = f,
   setInterval: f => timers.push(f), clearInterval: i => timers[i - 1] = null, setTimeout: () => {}, devicePixelRatio: 2, AudioContext: AC,
   document: { getElementById: el, querySelectorAll: q => q === '#pad button' ? padEls : [], documentElement: el('root'), createElement: () => el('x' + Math.random()), addEventListener() {} } };
 box.window = box; vm.createContext(box);
 vm.runInContext(fs.readFileSync(dir + '/version.js', 'utf8') + fs.readFileSync(dir + '/samples.js', 'utf8') + fs.readFileSync(dir + '/beat.js', 'utf8') + fs.readFileSync(dir + '/audio.js', 'utf8') + fs.readFileSync(dir + '/game.js', 'utf8') +
-  ';globalThis.T={Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get FX(){return FX},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
+  ';globalThis.T={Beat,setKey,edit,keyName,back,loadTrack,get track(){return track},wait(k){waiting=k},get screen(){return screen},STAGES,ENDLESS,start,press,Snd,KEYS,pause,resume,get M(){return M},get paused(){return paused}};', box);
 const T = box.T, fail = [];
 const ok = (c, m) => { if (!c) { fail.push(m); console.log('FAIL', m); } };
 const step = () => { clock += 1 / 60; timers.forEach(f => f && f()); const f = raf; raf = null; f && f(); };
 
 function run(st, idx, aim, limit) { // aim(shot) -> {key, dt} or null
   started = []; T.start(st, idx);
-  const from = clock, lens = [];
+  const from = clock, lens = []; let lag = 0;
   let last = null, plan = null, hits = [], end = clock + limit, minLead = 9, oneBall = true, title = '';
   while (clock < end) {
     step();
     const M = T.M;
+    if (!M.over && !M.wreck && M.ball && M.ball.type && !M.ball.smash) lag = Math.max(lag, M.last - M.v);
     if (M.shot && M.shot !== last && !M.shot.done) { last = M.shot; const a = aim(last, M); plan = a && { ...a, t: last.t + a.dt }; hits.push(last.s1); lens.push([last.type, last.s1 - last.s0]); minLead = Math.min(minLead, last.t - T.Snd.now()); }
     if (plan && T.Snd.now() >= plan.t - 1 / 120) { const p = plan; plan = null; T.press(p.key, p.t); }
     if (M.over && !M.events.length) break;
   }
-  return { from, lens, M: T.M, hits, minLead, over: T.M.over };
+  return { from, lens, lag, M: T.M, hits, minLead, over: T.M.over };
 }
 const right = s => Object.keys(T.KEYS).find(k => T.KEYS[k][0] === s.type && T.KEYS[k][1] === s.side);
 const other = s => Object.keys(T.KEYS).find(k => T.KEYS[k][0] !== s.type && T.KEYS[k][1] === s.side);
@@ -67,6 +68,9 @@ T.STAGES.forEach((st, i) => {
   if (part && part !== (i < 8 ? 'a' : 'b')) return;
   const r = run(st, i, s => ({ key: right(s), dt: (Math.random() - .5) * .16 }), 600);
   ok(r.over && r.M.me === st.goal && r.M.op === 0, `stage ${i + 1} perfect bot wins (${r.M.me}:${r.M.op})`);
+  const nameOf = new Map(Object.entries(T.Snd.bufs).map(([k, v]) => [v, k])), count = n => started.filter(s => nameOf.get(s.b) === n).length;
+  ok(r.M.wreck && count('blast') === 1 && count('smash') === st.goal + 1, `stage ${i + 1} winning shots: smash ${count('smash')}, blast ${count('blast')}`);
+  ok(r.lag < .01, `stage ${i + 1} picture lag ${r.lag}`);
   const late = started.filter(s => s.t < s.at - .004).length;
   const song = T.Snd.SONGS[st.song], grid = r.hits.every(h => { const q = T.Snd.phraseOf(h), at = h - q.s0; return st.mode === 'groove' ? song.groove.includes(at) : st.mode === 'off' ? at % 2 === 1 : st.mode === 'mix' || at % 2 === 0; });
   const end = T.Snd.phraseOf(r.hits[r.hits.length - 1]), wait = gapMax();
@@ -126,7 +130,7 @@ for (const [idx, bpm, off] of [[0, 117, .31], [2, 128, .12], [3, 92.4, .43], [4,
   ok(T.track && T.track.bpm === 120, 'custom track loaded'); T.edit({ offset: T.track.offset + .01 });
   const S = { bg: '#fff', custom: { ...T.Snd.COMMON, block: 8, groove: [0], name: 'X' }, track: { buffer: { duration: 60, getChannelData: () => data }, gain: 1, offset: .2 }, bpm: 120, mode: 'mix', types: ['drive', 'cut'], need: 12, goal: Infinity };
   const c = run(S, undefined, s => ({ key: right(s), dt: 0 }), 90);
-  ok(c.over && c.M.me > 1 && c.M.op === 0 && T.screen === 'result' && T.FX, `custom match ends with the song ${c.M.me}:${c.M.op} ${T.screen}`);
+  ok(c.over && c.M.me > 1 && c.M.op === 0 && T.screen === 'result'  , `custom match ends with the song ${c.M.me}:${c.M.op} ${T.screen}`);
   console.log(`custom match: ${c.M.me}:${c.M.op}, ${(clock - c.from).toFixed(0)}s of 60s`);
   T.wait('q'); T.setKey('KeyS'); ok(T.keyName('q') === 'S' && T.keyName('s') === 'Q', 'keys change places');
   T.back(); ok(T.screen === 'menu' && !T.back(), 'back');

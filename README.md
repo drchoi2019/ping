@@ -11,5 +11,5 @@ Return a drive with a drive and a cut with a cut. 15 stages, an endless medley, 
 
 - `mac/build.sh` builds the Mac app, `android/` is the Android app. Both bundle the same web files.
 - `node test/sim.js` checks rhythm and rules with a bot.
-- `node release.js 1.2` stamps a new version before a push. The apps then offer the update.
+- `node release.js 1.2` stamps a new version before a push. The apps then offer the update. `node release.js 1.2 web` updates only the web page.
 - Ball sounds are CC0 recordings, see `samples/CREDITS.txt`.
