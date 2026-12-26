@@ -359,7 +359,7 @@ const Snd = (() => {
       let i = Math.floor(Math.random() * kit[name].length);
       if (i === last[name]) i = (i + 1) % kit[name].length;
       b = kit[name][last[name] = i];
-      if (name === 'cut') { rate *= .92; sfx('slice', t, gain * .3, pan); }
+      if (name === 'cut') { rate *= .78; sfx('slice', t, gain * .6, pan); } // lower than a drive, with a brushing sound
       if (name === 'floor') rate *= .85;
     }
     const s = play(b, t, gain * LEVEL, pan, rate, sfxBus, 0, ['clap', 'cheer', 'boo'].includes(name) ? .4 : .1);
