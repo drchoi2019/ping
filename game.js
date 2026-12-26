@@ -352,7 +352,7 @@ addEventListener('keydown', e => {
   if (waiting) { e.preventDefault(); return setKey(e.code); }
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
   if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  const k = Object.keys(keymap).find(k => keymap[k] === e.code); // physical keys, so the Korean input mode works too
+  const k = Object.keys(keymap).find(k => keymap[k].includes(e.code)); // physical keys, so the Korean input mode works too
   if (k && screen === 'play') { e.preventDefault(); return input(k, e.timeStamp); }
   if (e.code === 'Escape' || e.code === 'KeyP') {
     if (screen === 'paused') resume(); else back();
@@ -383,23 +383,31 @@ function back() {
 
 // ---------- key settings ----------
 const touch = document.documentElement.classList.contains('touch');
-const DEFAULT_KEYS = { q: 'KeyQ', w: 'KeyW', a: 'KeyA', s: 'KeyS' };
+const DEFAULT_KEYS = { q: ['KeyQ'], w: ['KeyW'], a: ['KeyA'], s: ['KeyS'] };
 let keymap = store.get('keys', DEFAULT_KEYS), waiting = null;
-const keyName = k => {
-  const c = keymap[k], names = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
+for (const k in keymap) keymap[k] = [].concat(keymap[k]); // up to version 1.7 there was one key per shot
+const codeName = c => {
+  const names = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
   return names[c] || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'NUM ').toUpperCase();
 };
+const keyName = k => keymap[k].map(codeName).join(' / ');
+// Gives a shot one more key or pad button, two at most: a third one replaces the first, and pressing one it has takes it away.
+// Inputs with the same name (the ways a pad can report "up") count as one.
+function assign(map, to, input, name) {
+  const names = l => [...new Set(l.map(name))], only = (l, n) => l.filter(x => name(x) === n), not = (l, n) => l.filter(x => name(x) !== n), n = name(input);
+  if (names(map[to]).includes(n)) return names(map[to]).length > 1 ? { ...map, [to]: not(map[to], n) } : map;
+  const other = Object.keys(map).find(k => names(map[k]).includes(n)), rest = other ? not(map[other], n) : [];
+  let mine = [...map[to], ...(other ? only(map[other], n) : [input])], freed = [];
+  if (names(mine).length > 2 || (other && !rest.length)) { freed = only(mine, name(mine[0])); mine = not(mine, name(mine[0])); }
+  return { ...map, ...(other ? { [other]: rest.length ? rest : freed } : {}), [to]: mine }; // no shot is left without a key
+}
 function drawKeys() {
-  document.querySelectorAll('[data-key]').forEach(b => { b.textContent = waiting === b.dataset.key ? '...' : keyName(b.dataset.key); });
-  document.querySelectorAll('[data-pad]').forEach(b => { b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' '); });
+  document.querySelectorAll('[data-key]').forEach(b => { b.textContent = keyName(b.dataset.key) + (waiting === b.dataset.key ? ' ...' : ''); b.style.fontSize = b.textContent.length > 7 ? '16px' : ''; });
+  document.querySelectorAll('[data-pad]').forEach(b => { b.textContent = 'PAD ' + padmap[b.dataset.pad].map(padName).filter((n, i, all) => all.indexOf(n) === i).join(' / '); });
   $('padInfo').textContent = padNames.length ? `Connected: ${padNames.join(', ').slice(0, 60)}` : 'No gamepad found yet. Press a button on it.';
 }
 function setKey(code) {
-  if (code !== 'Escape') { // a key that is already taken changes places
-    const other = Object.keys(keymap).find(k => keymap[k] === code);
-    keymap = { ...keymap, ...(other ? { [other]: keymap[waiting] } : {}), [waiting]: code };
-    store.set('keys', keymap);
-  }
+  if (code !== 'Escape') { keymap = assign(keymap, waiting, code, codeName); store.set('keys', keymap); }
   waiting = null; drawKeys();
 }
 document.querySelectorAll('[data-set]').forEach(b => { b.onclick = () => { waiting = b.dataset.set; drawKeys(); }; });
@@ -434,8 +442,7 @@ function padInputs(pad) {
   return on;
 }
 function setPad(name) {
-  const other = Object.keys(padmap).find(k => k !== waiting && padmap[k].includes(name));
-  padmap = { ...padmap, ...(other ? { [other]: padmap[waiting] } : {}), [waiting]: [name] };
+  padmap = assign(padmap, waiting, name, padName);
   store.set('pad', padmap);
   waiting = null; drawKeys();
 }
@@ -818,7 +825,7 @@ function frame() {
   if (M.wreck) drawCracks(M.wreck);
   person(M.meP, ME_Y - (M.meP.push ? 13 * Math.exp(-Math.max(0, v - M.meP.push) * 7) : 0), v, bob);
   if (hot) { // ring closing in on the contact point, with the key to press
-    if (!touch) text(keyName(hot), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
+    if (!touch) text(codeName(keymap[hot][0]), M.shot.C.x + (M.shot.side ? 34 : -34), M.shot.C.y - M.shot.C.z, 24);
     const left = M.shot.t - t;
     if (left > 0 && left < .6) { line(2); g.globalAlpha = .6; g.beginPath(); g.arc(M.shot.C.x, M.shot.C.y - M.shot.C.z, 8 + left * 55, 0, 7); g.stroke(); g.globalAlpha = 1; }
   }

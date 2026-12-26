@@ -133,6 +133,10 @@ for (const [idx, bpm, off] of [[0, 117, .31], [2, 128, .12], [3, 92.4, .43], [4,
   ok(c.over && c.M.me > 1 && c.M.op === 0 && T.screen === 'result'  , `custom match ends with the song ${c.M.me}:${c.M.op} ${T.screen}`);
   console.log(`custom match: ${c.M.me}:${c.M.op}, ${(clock - c.from).toFixed(0)}s of 60s`);
   T.wait('q'); T.setKey('KeyS'); ok(T.keyName('q') === 'S' && T.keyName('s') === 'Q', 'keys change places');
+  const put = (k, c) => { T.wait(k); T.setKey(c); return T.keyName(k); };
+  ok(put('w', 'Space') === 'W / SPACE' && put('w', 'KeyP') === 'SPACE / P', 'two keys for a shot, a third replaces the first');
+  ok(put('a', 'KeyP') === 'A / P' && T.keyName('w') === 'SPACE' && put('a', 'KeyP') === 'A' && put('a', 'KeyA') === 'A', 'a key moves, goes away, but never the last one');
+  put('w', 'KeyW'); put('w', 'Space');
   T.setVolume('music', 50); ok(T.volume.music === 50 && JSON.parse(ls['ping.volume']).music === 50 && T.volume.sfx === 100, 'volume saved');
   const out = started[started.length - 1].bus; ok(out && out.out, 'sounds reach the volume control');
   // gamepad: buttons, a stick-like D-pad, a hat switch, and a new assignment
@@ -145,7 +149,7 @@ for (const [idx, bpm, off] of [[0, 117, .31], [2, 128, .12], [3, 92.4, .43], [4,
   pads = [pad([])]; T.pollPads(); M.meP.swing = null; pads = [pad([3])]; T.pollPads();
   ok(M.meP.swing && M.meP.swing.type === 'drive' && M.meP.swing.side === 1, 'pad hits forehand drive');
   M.meP.swing = null; T.pollPads(); ok(!M.meP.swing, 'holding a button hits once');
-  T.wait('q'); pads = [pad([3, 5])]; T.pollPads(); ok(T.padmap.q.join() === 'B5', 'pad button assigned');
+  T.wait('q'); pads = [pad([3, 5])]; T.pollPads(); ok(T.padmap.q.join() === 'B12,A1-,HU,B5', 'second pad button assigned');
   pads = [];
   T.back(); if (T.screen !== 'menu') T.back(); ok(T.screen === 'menu' && !T.back(), 'back');
   // pause and resume mid-rally
