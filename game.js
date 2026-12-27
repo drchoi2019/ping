@@ -4,6 +4,7 @@
 // mode: even = steady hits, half = drives take 1 beat and cuts 2, groove = hits on the song's syncopated pattern,
 // random = 1 or 2 beats, whatever the spin,
 // off = the player always hits on an off-beat (drives take 1.5 beats, cuts 2.5), mix = 1, 1.5 or 2 beats at random
+// four: what is different (harder) with four keys
 const BOTH = ['drive', 'cut'];
 const STAGES = [
   { bg: '#9ffbff', bpm: [104, 124], song: 0, key: 0, mode: 'even', types: ['drive'], need: 6, goal: 3, hint: true },
@@ -13,7 +14,7 @@ const STAGES = [
   { bg: '#ffcb3a', bpm: [106, 126], song: 4, key: 0, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#cdbbff', bpm: [116, 140], song: 0, key: -2, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#ff9d6b', bpm: [112, 134], song: 1, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
-  { bg: '#7fe3c4', bpm: [116, 138], song: 2, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
+  { bg: '#7fe3c4', bpm: [116, 138], song: 2, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5, four: { bpm: [118, 142], mode: 'groove' } },
   { bg: '#ff8f9c', bpm: [120, 144], song: 3, key: -2, mode: 'random', types: BOTH, need: 16, goal: 5 },
   { bg: '#ffffff', bpm: [120, 146], song: 4, key: 2, mode: 'random', types: BOTH, need: 18, goal: 5 },
   { bg: '#ffd9a0', bpm: [112, 136], song: 0, key: 3, mode: 'off', types: BOTH, need: 14, goal: 5 },
@@ -33,6 +34,7 @@ const HAND = [33, -8], ME_Y = 398, OPP_Y = 122;
 
 // ---------- rhythm ----------
 function planOf(st) {
+  if (st.four && !twoKeys) st = { ...st, ...st.four };
   if (st.custom) return p => ({ custom: st.custom, bpm: st.bpm, key: 0, mode: st.mode, f: p });
   if (!st.endless) return p => ({ song: st.song, key: st.key, mode: st.mode, f: p,
     bpm: st.bpm[0] + (st.bpm[1] - st.bpm[0]) * Math.min(1, Math.max(0, p - 1) / CLIMB) });

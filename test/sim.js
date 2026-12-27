@@ -66,6 +66,7 @@ function levels(a, b) { // loudness of the band alone
 }
 const part = process.argv[2];
 T.STAGES.forEach((st, i) => {
+  st = { ...st, ...st.four }; // this part plays with four keys
   if (part && part !== (i < 8 ? 'a' : 'b')) return;
   const r = run(st, i, s => ({ key: right(s), dt: (Math.random() - .5) * .16 }), 600);
   ok(r.over && r.M.me === st.goal && r.M.op === 0, `stage ${i + 1} perfect bot wins (${r.M.me}:${r.M.op})`);
@@ -138,6 +139,7 @@ if (!part || part === 'c') {
   for (const i of [1, 9, 13, 14]) { const m = two(T.STAGES[i], i, s => s.type === 'cut' ? slice(s) : tap(s), 600); ok(m.over && m.me === T.STAGES[i].goal && m.op === 0, `two keys win stage ${i + 1} (${m.me}:${m.op})`); }
   const slow = s => [[Math.max(s.s0 && T.Snd.stepTime(s.s0) - s.t + .4, -.3), 'hold', s.side], [(Math.random() - .5) * .28, 'letGo', s.side]]; // sees the ball for .4 s, lets go up to .14 s off
   for (const i of [7, 9, 13, 14]) { const m = two(i === 7 ? { ...T.STAGES[7], mode: 'groove' } : T.STAGES[i], i, s => { if (s.type === 'cut') ok(s.s1 - s.s0 >= 3 && s.s1 - s.s0 <= 6, `cut of ${s.s1 - s.s0} steps`); return s.type === 'cut' ? slow(s) : tap(s); }, 600); ok(m.over && m.me === T.STAGES[i].goal && m.op === 0, `late hold and loose release win stage ${i + 1} (${m.me}:${m.op})`); }
+  two(T.STAGES[7], 7, s => { ok(s.s1 - s.s0 === (s.type === 'cut' ? 4 : 2), `stage 8 with two keys: ${s.type} of ${s.s1 - s.s0} steps`); return s.type === 'cut' ? slice(s) : tap(s); }, 60);
   let m = two(T.STAGES[1], 1, tap, 200); ok(m.over && m.me === 0, 'tapping a cut loses');
   m = two(T.STAGES[0], 0, slice, 200); ok(m.over && m.me === 0, 'holding and letting go on a drive loses');
   m = two(T.STAGES[1], 1, s => [[-.2, 'hold', 1 - s.side], [0, 'letGo', 1 - s.side]], 200); ok(m.over && m.me === 0, 'wrong side loses');
