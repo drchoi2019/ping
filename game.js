@@ -4,24 +4,24 @@
 // mode: even = steady hits, half = drives take 1 beat and cuts 2, groove = hits on the song's syncopated pattern,
 // random = 1 or 2 beats, whatever the spin,
 // off = the player always hits on an off-beat (drives take 1.5 beats, cuts 2.5), mix = 1, 1.5 or 2 beats at random
-// four: what is different (harder) with four keys
+// four: what is different with four keys
 const BOTH = ['drive', 'cut'];
 const STAGES = [
   { bg: '#9ffbff', bpm: [104, 124], song: 0, key: 0, mode: 'even', types: ['drive'], need: 6, goal: 3, hint: true },
   { bg: '#ffff2e', bpm: [144, 174], song: 1, key: 0, mode: 'even', types: ['cut'], need: 6, goal: 3, hint: true },
   { bg: '#ffb3c8', bpm: [112, 136], song: 2, key: 0, mode: 'even', types: BOTH, need: 8, goal: 3, hint: true },
-  { bg: '#a6f0a0', bpm: [112, 132], song: 3, key: 0, mode: 'half', types: BOTH, need: 10, goal: 5 },
+  { bg: '#a6f0a0', bpm: [112, 132], song: 3, key: 0, mode: 'half', types: BOTH, need: 10, goal: 3, hint: true },
   { bg: '#ffcb3a', bpm: [106, 126], song: 4, key: 0, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#cdbbff', bpm: [116, 140], song: 0, key: -2, mode: 'half', types: BOTH, need: 12, goal: 5 },
   { bg: '#ff9d6b', bpm: [112, 134], song: 1, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5 },
-  { bg: '#7fe3c4', bpm: [116, 138], song: 2, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5, four: { bpm: [118, 142], mode: 'groove' } },
-  { bg: '#ff8f9c', bpm: [120, 144], song: 3, key: -2, mode: 'random', types: BOTH, need: 16, goal: 5 },
-  { bg: '#ffffff', bpm: [120, 146], song: 4, key: 2, mode: 'random', types: BOTH, need: 18, goal: 5 },
-  { bg: '#ffd9a0', bpm: [112, 136], song: 0, key: 3, mode: 'off', types: BOTH, need: 14, goal: 5 },
-  { bg: '#b9e6ff', bpm: [132, 158], song: 1, key: -3, mode: 'off', types: BOTH, need: 16, goal: 5 },
-  { bg: '#e3ff8a', bpm: [124, 150], song: 2, key: -2, mode: 'off', types: BOTH, need: 18, goal: 5 },
-  { bg: '#f7a8ff', bpm: [122, 148], song: 3, key: 2, mode: 'mix', types: BOTH, need: 18, goal: 5 },
-  { bg: '#ffb52e', bpm: [126, 152], song: 4, key: -2, mode: 'mix', types: BOTH, need: 20, goal: 5 }
+  { bg: '#7fe3c4', bpm: [116, 138], song: 2, key: 2, mode: 'half', types: BOTH, need: 14, goal: 5, four: { bpm: [108, 128], mode: 'random' } },
+  { bg: '#ff8f9c', bpm: [120, 144], song: 3, key: -2, mode: 'random', types: BOTH, need: 14, goal: 5 },
+  { bg: '#ffffff', bpm: [120, 146], song: 4, key: 2, mode: 'random', types: BOTH, need: 14, goal: 5 },
+  { bg: '#ffd9a0', bpm: [112, 136], song: 0, key: 3, mode: 'off', types: BOTH, need: 12, goal: 5 },
+  { bg: '#b9e6ff', bpm: [132, 158], song: 1, key: -3, mode: 'off', types: BOTH, need: 14, goal: 5 },
+  { bg: '#e3ff8a', bpm: [124, 150], song: 2, key: -2, mode: 'off', types: BOTH, need: 14, goal: 5, four: { bpm: [116, 138], mode: 'groove' } },
+  { bg: '#f7a8ff', bpm: [122, 148], song: 3, key: 2, mode: 'mix', types: BOTH, need: 16, goal: 5 },
+  { bg: '#ffb52e', bpm: [126, 152], song: 4, key: -2, mode: 'mix', types: BOTH, need: 16, goal: 5 }
 ];
 const ENDLESS = { bg: STAGES[0].bg, endless: true, types: BOTH };
 const CLIMB = 16; // phrases until a stage reaches its top tempo

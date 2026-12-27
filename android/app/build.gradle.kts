@@ -18,8 +18,8 @@ android {
         applicationId = "com.chs.ping"
         minSdk = 31
         targetSdk = 36
-        versionCode = 12
-        versionName = "2.4"
+        versionCode = 13
+        versionName = "2.5"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("web").get().asFile)
 

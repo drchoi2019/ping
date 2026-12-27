@@ -88,8 +88,8 @@ T.STAGES.forEach((st, i) => {
 if (part && part !== 'c') { console.log(fail.length ? `${fail.length} FAILED` : 'ALL PASSED'); process.exit(fail.length ? 1 : 0); }
 let r = run(T.STAGES[2], 2, (s, M) => ({ key: other(s), dt: 0 }), 200);
 ok(r.M.op === 3 && r.M.me === 0, 'wrong spin always loses');
-r = run(T.STAGES[3], 3, () => null, 200); ok(r.M.op === 5, 'no input loses');
-r = run(T.STAGES[3], 3, s => ({ key: right(s), dt: -.16 }), 200); ok(r.M.op === 5, 'early input loses');
+r = run(T.STAGES[4], 4, () => null, 200); ok(r.M.op === 5, 'no input loses');
+r = run(T.STAGES[4], 4, s => ({ key: right(s), dt: -.16 }), 200); ok(r.M.op === 5, 'early input loses');
 r = run(T.ENDLESS, undefined, s => ({ key: right(s), dt: .03 }), 260); ok(!r.over && r.M.returns > 100, 'endless keeps going');
 console.log('endless 260s: returns', r.M.returns, 'shortest flight', r.minLead.toFixed(2));
 // mix check: ball level against the band
